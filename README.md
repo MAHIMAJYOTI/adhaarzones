@@ -314,6 +314,79 @@ python explore_data.py
 | `policy_action_mapping.csv` | Base policy recommendations |
 | `policy_action_recommendations.csv` | District-specific recommendations |
 
+**Sample Data from CSV Outputs:**
+
+**1. District Stress Statistics** (`district_stress_statistics.csv`)
+
+Top 5 districts by stress ratio:
+
+| State | District | Total Enrolments | Total Demographic Updates | Total Biometric Updates | District Stress Ratio | Stress Category |
+|-------|----------|------------------|---------------------------|-------------------------|----------------------|-----------------|
+| RAJASTHAN | KHAIRTHAL-TIJARA | 0.0 | 1057.0 | 15.0 | 1072.00 | Low Stress |
+| RAJASTHAN | KOTPUTLI-BEHROR | 0.0 | 529.0 | 7.0 | 536.00 | Low Stress |
+| TELANGANA | MEDCHAL-MALKAJGIRI | 2.0 | 350.0 | 856.0 | 402.00 | Low Stress |
+| CHHATTISGARH | MANENDRAGARH-CHIRMIRI | 0.0 | 0.0 | 312.0 | 312.00 | Low Stress |
+| RAJASTHAN | BEAWAR | 1.0 | 510.0 | 8.0 | 259.00 | Low Stress |
+
+**2. Stress Driver Correlations** (`stress_driver_correlations.csv`)
+
+Correlation matrix showing relationships between stress components:
+
+| Component | Total Enrolments | Total Demographic Updates | Total Biometric Updates | Service Stress Ratio |
+|-----------|------------------|---------------------------|-------------------------|---------------------|
+| Total Enrolments | 1.000 | 0.161 | 0.331 | -0.041 |
+| Total Demographic Updates | 0.161 | 1.000 | 0.554 | **0.774** |
+| Total Biometric Updates | 0.331 | 0.554 | 1.000 | **0.693** |
+| Service Stress Ratio | -0.041 | **0.774** | **0.693** | 1.000 |
+
+**Key Insight**: Strong positive correlations (0.77 and 0.69) indicate that both demographic and biometric updates are primary drivers of service stress.
+
+**3. Policy Action Mapping** (`policy_action_mapping.csv`)
+
+Base policy recommendations by stress category:
+
+| Stress Category | Recommended Action | Priority | Timeline |
+|----------------|-------------------|----------|----------|
+| Low Stress | Routine monitoring | Low | Ongoing |
+| Moderate Stress | Targeted update/enrolment camps | Medium | Within 1-2 months |
+| High Stress | Mobile units, audit biometric quality | High | Immediate (within 2 weeks) |
+
+**4. Stress Persistence** (`stress_persistence.csv`)
+
+Top 5 districts by persistence score:
+
+| State | District | Stress Persistence | High Stress Days | Total Days | Persistence Category |
+|-------|----------|-------------------|------------------|------------|---------------------|
+| MAHARASHTRA | NASHIK | 0.170 | 18 | 106 | Occasional Stress |
+| MAHARASHTRA | PUNE | 0.151 | 16 | 106 | Occasional Stress |
+| MAHARASHTRA | THANE | 0.150 | 16 | 107 | Occasional Stress |
+| MAHARASHTRA | AHMADNAGAR | 0.132 | 14 | 106 | Occasional Stress |
+| MAHARASHTRA | MUMBAI | 0.113 | 12 | 106 | Occasional Stress |
+
+**5. Stress Trend Change** (`stress_trend_change.csv`)
+
+Sample districts showing improving and worsening trends:
+
+| State | District | Stress Delta | Trend Category |
+|-------|----------|--------------|----------------|
+| RAJASTHAN | JALORE | 16.81 | Significantly Worsening |
+| GUJARAT | SURENDRANAGAR | 10.08 | Significantly Worsening |
+| ANDHRA PRADESH | KURNOOL | -65560.15 | Significantly Improving |
+| ANDHRA PRADESH | VISAKHAPATNAM | -56452.14 | Significantly Improving |
+| WEST BENGAL | SOUTH 24 PARGANAS | -55732.10 | Significantly Improving |
+
+**6. Policy Action Recommendations** (`policy_action_recommendations.csv`)
+
+Sample district-specific recommendations:
+
+| State | District | Stress Category | Recommended Action | Priority |
+|-------|----------|----------------|-------------------|----------|
+| RAJASTHAN | JALORE | Low Stress | Routine monitoring + Urgent attention (trend worsening) | High |
+| ASSAM | DIMA HASAO | Low Stress | Routine monitoring + Urgent attention (trend worsening) | High |
+| GUJARAT | SURENDRANAGAR | Low Stress | Routine monitoring + Urgent attention (trend worsening) | High |
+
+*Note: All CSV files contain complete district-level data for all 1095+ districts. Samples shown above are for illustration. Full datasets are available in `outputs/tables/` directory.*
+
 #### 3. Visualizations (`outputs/figures/`)
 
 | Visualization | Description |
