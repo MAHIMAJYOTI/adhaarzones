@@ -358,3 +358,4 @@ def run_temporal_trend_analysis(df, output_dir):
     print("Temporal Trend Analysis Complete")
     print("="*60)
 
+
