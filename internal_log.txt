@@ -1,0 +1,45 @@
+--- STARTING PIPELINE ---
+Directory D:\target\git_folders\UIDAI-data-hackathon-2026\uidai_service_stress\data\enrolment already contains files. Skipping extraction.
+Directory D:\target\git_folders\UIDAI-data-hackathon-2026\uidai_service_stress\data\demographic already contains files. Skipping extraction.
+Directory D:\target\git_folders\UIDAI-data-hackathon-2026\uidai_service_stress\data\biometric already contains files. Skipping extraction.
+
+--- LOADING & PREPROCESSING ---
+Loading 3 CSVs for enrolment...
+DEBUG: preprocess_packet start. Cols: ['date', 'state', 'district', 'pincode', 'age_0_5']
+DEBUG: after clean_column_names. Cols: ['date', 'state', 'district', 'pincode', 'age_0_5']
+DEBUG: after parse_dates. Cols: ['date', 'state', 'district', 'pincode', 'age_0_5']
+DEBUG_AGG: Columns before dropna: ['date', 'state', 'district', 'pincode', 'age_0_5', 'age_5_17', 'age_18_greater']
+Loading 5 CSVs for demographic...
+DEBUG: preprocess_packet start. Cols: ['date', 'state', 'district', 'pincode', 'demo_age_5_17']
+DEBUG: after clean_column_names. Cols: ['date', 'state', 'district', 'pincode', 'demo_age_5_17']
+DEBUG: after parse_dates. Cols: ['date', 'state', 'district', 'pincode', 'demo_age_5_17']
+Warning: Expected metrics ['age_0_5', 'age_5_17', 'age_18_greater'] not found. Found: ['date', 'state', 'district', 'pincode', 'demo_age_5_17', 'demo_age_17_']
+Loading 4 CSVs for biometric...
+DEBUG: preprocess_packet start. Cols: ['date', 'state', 'district', 'pincode', 'bio_age_5_17']
+DEBUG: after clean_column_names. Cols: ['date', 'state', 'district', 'pincode', 'bio_age_5_17']
+DEBUG: after parse_dates. Cols: ['date', 'state', 'district', 'pincode', 'bio_age_5_17']
+DEBUG_AGG: Columns before dropna: ['date', 'state', 'district', 'pincode', 'bio_age_5_17', 'bio_age_17_']
+
+--- MERGING DATASETS ---
+MAIN CRASH: 'date'
+Traceback (most recent call last):
+  File "D:\target\git_folders\UIDAI-data-hackathon-2026\uidai_service_stress\src\test_wrapper.py", line 33, in <module>
+    main()
+    ~~~~^^
+  File "D:\target\git_folders\UIDAI-data-hackathon-2026\uidai_service_stress\src\run_pipeline.py", line 41, in main
+    merged_df = pd.merge(df_enrol_agg, df_demo_agg, on=['date', 'state', 'district'], how='outer')
+  File "C:\Users\Asus\AppData\Roaming\Python\Python313\site-packages\pandas\core\reshape\merge.py", line 170, in merge
+    op = _MergeOperation(
+        left_df,
+    ...<10 lines>...
+        validate=validate,
+    )
+  File "C:\Users\Asus\AppData\Roaming\Python\Python313\site-packages\pandas\core\reshape\merge.py", line 794, in __init__
+    ) = self._get_merge_keys()
+        ~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Asus\AppData\Roaming\Python\Python313\site-packages\pandas\core\reshape\merge.py", line 1298, in _get_merge_keys
+    right_keys.append(right._get_label_or_level_values(rk))
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^
+  File "C:\Users\Asus\AppData\Roaming\Python\Python313\site-packages\pandas\core\generic.py", line 1911, in _get_label_or_level_values
+    raise KeyError(key)
+KeyError: 'date'
