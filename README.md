@@ -1,6 +1,6 @@
-# 🎯 UIDAI Service Stress Zone Analysis
+# UIDAI Service Stress Zone Analysis
 
-> **Identifying Aadhaar Service Stress Zones Using Enrolment and Update Patterns**
+**Identifying Aadhaar Service Stress Zones Using Enrolment and Update Patterns**
 
 [![Python](https://img.shields.io/badge/Python-3.7+-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -8,23 +8,25 @@
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
-- [Problem Statement](#-problem-statement)
-- [Our Solution](#-our-solution)
-- [Approach & Methodology](#-approach--methodology)
-- [Project Architecture](#-project-architecture)
-- [Installation & Setup](#-installation--setup)
-- [How to Run](#-how-to-run)
-- [Outputs & Results](#-outputs--results)
-- [Key Insights](#-key-insights)
-- [Enhancement Analyses](#-enhancement-analyses)
-- [Roadmap](#-roadmap)
-- [Technical Details](#-technical-details)
+- [Problem Statement](#problem-statement)
+- [Our Solution](#our-solution)
+- [Approach & Methodology](#approach--methodology)
+- [Project Architecture](#project-architecture)
+- [Installation & Setup](#installation--setup)
+- [How to Run](#how-to-run)
+- [Outputs & Results](#outputs--results)
+- [Key Insights](#key-insights)
+- [Enhancement Analyses](#enhancement-analyses)
+- [Roadmap](#roadmap)
+- [Technical Details](#technical-details)
+- [Impact & Applicability](#impact--applicability)
+- [Evaluation Criteria Alignment](#evaluation-criteria-alignment)
 
 ---
 
-## 🎯 Problem Statement
+## Problem Statement
 
 ### Hackathon Challenge
 
@@ -37,10 +39,10 @@ UIDAI has provided anonymized datasets of Aadhaar enrolment and updates. The cha
 **"Identifying Aadhaar Service Stress Zones Using Enrolment and Update Patterns"**
 
 We address the critical need to identify **district-level service stress zones** that indicate:
-- 🔴 **Operational friction** in Aadhaar services
-- 🔴 **Infrastructure pressure** points requiring resource allocation
-- 🔴 **Demographic churn** patterns affecting service delivery
-- 🔴 **Areas needing targeted policy intervention**
+- **Operational friction** in Aadhaar services
+- **Infrastructure pressure** points requiring resource allocation
+- **Demographic churn** patterns affecting service delivery
+- **Areas needing targeted policy intervention**
 
 ### Why This Matters
 
@@ -52,7 +54,7 @@ Districts with disproportionately high update activity relative to new enrolment
 
 ---
 
-## 💡 Our Solution
+## Our Solution
 
 ### Core Concept
 
@@ -73,16 +75,16 @@ Service Stress Ratio = (Demographic Updates + Biometric Updates) / (Enrolments +
 
 ### Key Deliverables
 
-✅ **District-level stress classification** (Low/Moderate/High)  
-✅ **Stress driver identification** (WHY stress exists)  
-✅ **Persistence analysis** (Temporary vs Systemic)  
-✅ **Temporal trend analysis** (Improving vs Worsening)  
-✅ **Policy action recommendations** (What UIDAI should do)  
-✅ **Predictive ML model** (Future stress prediction)  
+- **District-level stress classification** (Low/Moderate/High)
+- **Stress driver identification** (WHY stress exists)
+- **Persistence analysis** (Temporary vs Systemic)
+- **Temporal trend analysis** (Improving vs Worsening)
+- **Policy action recommendations** (What UIDAI should do)
+- **Predictive ML model** (Future stress prediction)
 
 ---
 
-## 🔬 Approach & Methodology
+## Approach & Methodology
 
 ### 1. Data Loading & Preprocessing
 
@@ -161,18 +163,18 @@ Four additional modules provide deeper insights:
 
 ---
 
-## 🏗️ Project Architecture
+## Project Architecture
 
 ```
-uidai_service_stress/
+UIDAI-data-hackathon-2026/          # Repository root (GitHub visible)
 │
-├── 📁 data/
+├── data/
 │   ├── enrolment/          # Extracted enrolment CSV files
 │   ├── demographic/        # Extracted demographic update CSV files
 │   ├── biometric/          # Extracted biometric update CSV files
 │   └── processed/          # Processed analytical datasets
 │
-├── 📁 src/
+├── src/
 │   ├── loader.py            # ZIP extraction and CSV loading
 │   ├── preprocessing.py    # Data cleaning and district aggregation
 │   ├── feature_engineering.py  # Compute totals and stress ratios
@@ -186,30 +188,33 @@ uidai_service_stress/
 │   ├── temporal_trends.py   # Trend analysis (enhancement)
 │   └── policy_mapping.py   # Policy recommendations (enhancement)
 │
-├── 📁 notebooks/
+├── notebooks/
 │   ├── 01_load_and_clean.ipynb          # Data loading and preprocessing
 │   ├── 02_feature_engineering.ipynb     # Feature creation
 │   └── 03_analysis_and_model.ipynb      # Analysis and ML modeling
 │
-├── 📁 outputs/
+├── outputs/
 │   ├── figures/             # Generated visualizations (7 PNG files)
 │   ├── tables/              # District-level statistics (6 CSV files)
 │   └── models/              # Saved ML models (1 joblib file)
 │
+├── datasets/             # ZIP files location (not in repo)
+│
 ├── requirements.txt         # Python dependencies
 ├── explore_data.py         # Data exploration utility
-└── README.md              # This file
+├── .gitignore             # Git ignore rules
+└── README.md              # This file (visible at root on GitHub)
 ```
 
 ---
 
-## 🚀 Installation & Setup
+## Installation & Setup
 
 ### Prerequisites
 
 - **Python 3.7+**
 - **4GB+ RAM** (for processing large datasets)
-- **Datasets** in `../datasets/` directory
+- **Datasets** in `datasets/` directory
 
 ### Step 1: Install Dependencies
 
@@ -234,13 +239,12 @@ UIDAI-data-hackathon-2026/
 │   ├── api_data_aadhar_enrolment.zip
 │   ├── api_data_aadhar_demographic.zip
 │   └── api_data_aadhar_biometric.zip
-└── uidai_service_stress/
-    └── ...
+└── ...
 ```
 
 ---
 
-## ▶️ How to Run
+## How to Run
 
 ### Option 1: Complete Pipeline (Recommended)
 
@@ -253,14 +257,14 @@ python src/run_pipeline.py
 **Note**: Run from the repository root directory.
 
 **What happens**:
-1. ✅ Extracts ZIP files (if needed)
-2. ✅ Loads and preprocesses all datasets (~4.8M records)
-3. ✅ Merges datasets at district level
-4. ✅ Computes features and stress metrics
-5. ✅ Trains ML model
-6. ✅ Generates all visualizations
-7. ✅ Runs all enhancement analyses
-8. ✅ Saves all outputs
+1. Extracts ZIP files (if needed)
+2. Loads and preprocesses all datasets (~4.8M records)
+3. Merges datasets at district level
+4. Computes features and stress metrics
+5. Trains ML model
+6. Generates all visualizations
+7. Runs all enhancement analyses
+8. Saves all outputs
 
 **Expected Runtime**: 5-15 minutes (depending on system)
 
@@ -287,7 +291,7 @@ python explore_data.py
 
 ---
 
-## 📊 Outputs & Results
+## Outputs & Results
 
 ### Generated Files
 
@@ -356,15 +360,11 @@ python explore_data.py
 
 #### Correlation Heatmap
 
-> **Note**: Run `python src/run_pipeline.py` to generate this visualization
-
 ![Correlation Heatmap](outputs/figures/correlation_heatmap.png)
 
 *Correlation analysis showing relationships between stress components. Helps identify which factors drive service stress.*
 
 #### Stress Persistence
-
-> **Note**: Run `python src/run_pipeline.py` to generate this visualization
 
 ![Stress Persistence](outputs/figures/stress_persistence_bar.png)
 
@@ -372,15 +372,13 @@ python explore_data.py
 
 #### Trend Changes
 
-> **Note**: Run `python src/run_pipeline.py` to generate this visualization
-
 ![Trend Changes](outputs/figures/stress_trend_delta.png)
 
 *Temporal trend analysis showing districts with improving vs worsening stress. Worsening trends require immediate attention.*
 
 ---
 
-## 💡 Key Insights
+## Key Insights
 
 ### 1. Service Stress Distribution
 
@@ -429,7 +427,7 @@ python explore_data.py
 
 ---
 
-## 🔍 Enhancement Analyses
+## Enhancement Analyses
 
 ### 1. Stress Driver Analysis
 
@@ -510,41 +508,41 @@ python explore_data.py
 
 ---
 
-## 🗺️ Roadmap
+## Roadmap
 
-### Phase 1: Core Analysis ✅ (Completed)
+### Phase 1: Core Analysis (Completed)
 
-- [x] Data loading and preprocessing
-- [x] Feature engineering
-- [x] Stress classification (Z-scores)
-- [x] ML model training
-- [x] Basic visualizations
+- Data loading and preprocessing
+- Feature engineering
+- Stress classification (Z-scores)
+- ML model training
+- Basic visualizations
 
-### Phase 2: Enhancement Analyses ✅ (Completed)
+### Phase 2: Enhancement Analyses (Completed)
 
-- [x] Stress driver analysis
-- [x] Persistence analysis
-- [x] Temporal trend analysis
-- [x] Policy action mapping
+- Stress driver analysis
+- Persistence analysis
+- Temporal trend analysis
+- Policy action mapping
 
-### Phase 3: Documentation & Submission ✅ (Completed)
+### Phase 3: Documentation & Submission (Completed)
 
-- [x] Comprehensive README
-- [x] Code documentation
-- [x] Output generation
-- [x] Jury-ready repository
+- Comprehensive README
+- Code documentation
+- Output generation
+- Jury-ready repository
 
 ### Future Enhancements (Optional)
 
-- [ ] Real-time monitoring dashboard
-- [ ] Geographic mapping (GIS integration)
-- [ ] Causal analysis (root cause identification)
-- [ ] Predictive forecasting (future stress zones)
-- [ ] Case studies (deep dive into specific districts)
+- Real-time monitoring dashboard
+- Geographic mapping (GIS integration)
+- Causal analysis (root cause identification)
+- Predictive forecasting (future stress zones)
+- Case studies (deep dive into specific districts)
 
 ---
 
-## 🔧 Technical Details
+## Technical Details
 
 ### Analysis Specifications
 
@@ -596,16 +594,16 @@ python explore_data.py
 
 ### Code Quality
 
-- ✅ Modular, reusable code structure
-- ✅ Comprehensive docstrings
-- ✅ Error handling (division by zero, missing data)
-- ✅ Reproducible (deterministic calculations)
-- ✅ No linter errors
-- ✅ Policy-oriented documentation
+- Modular, reusable code structure
+- Comprehensive docstrings
+- Error handling (division by zero, missing data)
+- Reproducible (deterministic calculations)
+- No linter errors
+- Policy-oriented documentation
 
 ---
 
-## 📈 Impact & Applicability
+## Impact & Applicability
 
 ### Administrative Benefits
 
@@ -640,31 +638,31 @@ python explore_data.py
 
 ---
 
-## 🎓 Evaluation Criteria Alignment
+## Evaluation Criteria Alignment
 
-### ✅ Data Analysis & Insights
+### Data Analysis & Insights
 - Deep statistical analysis with meaningful findings
 - Multiple analytical approaches (statistical + ML)
 - Comprehensive enhancement analyses
 
-### ✅ Creativity & Originality
+### Creativity & Originality
 - Unique stress zone identification approach
 - Novel combination of persistence and trend analysis
 - Policy-oriented solution design
 
-### ✅ Technical Implementation
+### Technical Implementation
 - Clean, reproducible code
 - Comprehensive documentation
 - Appropriate methodology
 - No over-engineering
 
-### ✅ Visualisation & Presentation
+### Visualisation & Presentation
 - Professional, publication-ready plots
 - Clear labels and captions
 - Effective communication of insights
 - Policy-readable visualizations
 
-### ✅ Impact & Applicability
+### Impact & Applicability
 - Practical insights for UIDAI decision-making
 - Actionable policy recommendations
 - Clear administrative value
@@ -672,7 +670,7 @@ python explore_data.py
 
 ---
 
-## 📝 Notes
+## Notes
 
 - All analysis is done at **district level** (aggregated from pincode)
 - The project focuses on **interpretable ML** (Random Forest)
@@ -682,7 +680,7 @@ python explore_data.py
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 This project was developed for the **UIDAI Data Hackathon 2026**.
 
@@ -690,12 +688,12 @@ For questions or issues, please refer to the hackathon guidelines.
 
 ---
 
-## 📄 License
+## License
 
 This project is part of the UIDAI Data Hackathon 2026 submission.
 
 ---
 
-**Status**: ✅ **PRODUCTION READY** - All components implemented, tested, and documented.
+**Status**: **PRODUCTION READY** - All components implemented, tested, and documented.
 
-**Ready for Jury Evaluation** 🎯
+**Ready for Jury Evaluation**

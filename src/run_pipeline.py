@@ -27,13 +27,13 @@ def main():
         
     print("\n--- LOADING & PREPROCESSING ---")
     
-    # helper to find metrics dynamically
     def get_metrics(df, keywords=['age']):
+        """Helper function to find metric columns dynamically."""
         return [c for c in df.columns if any(k in c for k in keywords) and 'date' not in c and 'state' not in c and 'district' not in c]
 
     # Enrolment
     df_enrol = load_dataset(paths['output_dirs']['enrolment'], 'enrolment')
-    df_enrol = clean_column_names(df_enrol) # Clean first to find metrics
+    df_enrol = clean_column_names(df_enrol)
     enrol_metrics = get_metrics(df_enrol)
     print(f"Enrolment Metrics: {enrol_metrics}")
     df_enrol_agg = preprocess_packet(df_enrol, enrol_metrics)
@@ -44,7 +44,8 @@ def main():
     demo_metrics = get_metrics(df_demo)
     print(f"Demographic Metrics: {demo_metrics}")
     df_demo_agg = preprocess_packet(df_demo, demo_metrics)
-    # Rename if not already prefixed
+    
+    # Rename demographic columns to add demo_ prefix if not already present
     rename_map = {}
     for col in df_demo_agg.columns:
         if col not in ['date','state','district'] and not col.startswith('demo_'):
@@ -58,7 +59,8 @@ def main():
     bio_metrics = get_metrics(df_bio)
     print(f"Biometric Metrics: {bio_metrics}")
     df_bio_agg = preprocess_packet(df_bio, bio_metrics)
-    # Rename if not already prefixed
+    
+    # Rename biometric columns to add bio_ prefix if not already present
     rename_map_bio = {}
     for col in df_bio_agg.columns:
          if col not in ['date','state','district'] and not col.startswith('bio_'):
@@ -114,7 +116,7 @@ def main():
     plot_feature_importance(model, fig_dir)
     print("Visuals saved.")
     
-    # 6. ENHANCEMENT ANALYSES (New)
+    # 6. ENHANCEMENT ANALYSES
     output_base = repo_root
     
     # 6.1 Stress Driver Analysis
@@ -127,7 +129,6 @@ def main():
     run_temporal_trend_analysis(merged_df, output_base)
     
     # 6.4 Policy Action Mapping
-    # Get persistence and trend data for enhanced mapping
     from src.stress_stability import compute_stress_persistence
     from src.temporal_trends import compute_stress_trend_change
     

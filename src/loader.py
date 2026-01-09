@@ -44,9 +44,12 @@ def load_dataset(directory, source_type):
         return pd.DataFrame()
 
 def get_data_paths():
-    """Returns a dictionary of data paths."""
-    # Code is now at root level: repo_root/src/loader.py
-    # So from src, we go up one level to get to repo root
+    """
+    Returns a dictionary of data paths.
+    
+    Assumes code is at root level: repo_root/src/loader.py
+    So from src, we go up one level to get to repo root.
+    """
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
     datasets_path = os.path.join(repo_root, 'datasets')
     

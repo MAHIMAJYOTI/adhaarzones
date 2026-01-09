@@ -71,23 +71,30 @@ def aggregate_to_district(df, metric_cols):
     return agg_df
 
 def preprocess_packet(df, metric_cols):
-    """Full preprocessing pipeline for a single dataset type."""
-    print(f"DEBUG: preprocess_packet start. Cols: {list(df.columns[:5])}")
+    """
+    Full preprocessing pipeline for a single dataset type.
+    
+    Parameters:
+    -----------
+    df : pd.DataFrame
+        Raw dataset to preprocess
+    metric_cols : list
+        List of metric column names to aggregate
+        
+    Returns:
+    --------
+    pd.DataFrame
+        Preprocessed and aggregated dataset at district level
+    """
     df = clean_column_names(df)
-    print(f"DEBUG: after clean_column_names. Cols: {list(df.columns[:5])}")
     df = parse_dates(df)
-    print(f"DEBUG: after parse_dates. Cols: {list(df.columns[:5])}")
     df = standardize_geography(df)
     
     # Identify actual metric columns present after cleaning
-
-    # (Handling name variations like 'age_0_5' v.s 'age_0_5_years')
     present_metrics = [c for c in metric_cols if c in df.columns]
     
     if not present_metrics:
-        # Try fuzzy matching/renaming if standard names are missing?
-        # For now, let's assume our aggressive cleaning worked or print a warning
         print(f"Warning: Expected metrics {metric_cols} not found. Found: {df.columns.tolist()}")
-        return pd.DataFrame() # Return empty or handle error
+        return pd.DataFrame()
         
     return aggregate_to_district(df, present_metrics)
