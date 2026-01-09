@@ -159,7 +159,9 @@ def plot_correlation_heatmap(corr_matrix, output_dir):
     plt.tight_layout()
     
     # Save figure
-    output_path = os.path.join(output_dir, 'correlation_heatmap.png')
+    figures_dir = os.path.join(output_dir, 'outputs', 'figures')
+    os.makedirs(figures_dir, exist_ok=True)
+    output_path = os.path.join(figures_dir, 'correlation_heatmap.png')
     plt.savefig(output_path, dpi=300, bbox_inches='tight')
     plt.close()
     
@@ -190,8 +192,9 @@ def run_stress_driver_analysis(df, output_dir):
         return
     
     # Save correlation matrix
-    os.makedirs(os.path.join(output_dir, 'tables'), exist_ok=True)
-    corr_csv = os.path.join(output_dir, 'tables', 'stress_driver_correlations.csv')
+    tables_dir = os.path.join(output_dir, 'outputs', 'tables')
+    os.makedirs(tables_dir, exist_ok=True)
+    corr_csv = os.path.join(tables_dir, 'stress_driver_correlations.csv')
     corr_matrix.to_csv(corr_csv)
     print(f"\nCorrelation matrix saved to {corr_csv}")
     
@@ -207,7 +210,8 @@ def run_stress_driver_analysis(df, output_dir):
     print(interpretations)
     
     # Generate visualization
-    os.makedirs(os.path.join(output_dir, 'figures'), exist_ok=True)
+    figures_dir = os.path.join(output_dir, 'outputs', 'figures')
+    os.makedirs(figures_dir, exist_ok=True)
     plot_correlation_heatmap(corr_matrix, output_dir)
     
     print("\n" + "="*60)

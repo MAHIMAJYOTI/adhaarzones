@@ -203,18 +203,28 @@ def save_policy_mapping(base_mapping, enhanced_mapping, output_dir):
     output_dir : str
         Directory to save files
     """
-    os.makedirs(os.path.join(output_dir, 'tables'), exist_ok=True)
+    # Ensure we're using outputs/tables directory
+    tables_dir = os.path.join(output_dir, 'outputs', 'tables')
+    os.makedirs(tables_dir, exist_ok=True)
     
     # Save base mapping
-    base_csv = os.path.join(output_dir, 'tables', 'policy_action_mapping.csv')
-    base_mapping.to_csv(base_csv, index=False)
-    print(f"Base policy mapping saved to {base_csv}")
+    base_csv = os.path.join(tables_dir, 'policy_action_mapping.csv')
+    try:
+        base_mapping.to_csv(base_csv, index=False)
+        print(f"Base policy mapping saved to {base_csv}")
+    except PermissionError:
+        print(f"Warning: Could not save {base_csv} - file may be open in another program")
+        print("Please close the file and run again, or the file will be saved on next run")
     
     # Save enhanced mapping if available
     if enhanced_mapping is not None and not enhanced_mapping.empty:
-        enhanced_csv = os.path.join(output_dir, 'tables', 'policy_action_recommendations.csv')
-        enhanced_mapping.to_csv(enhanced_csv, index=False)
-        print(f"Enhanced policy recommendations saved to {enhanced_csv}")
+        enhanced_csv = os.path.join(tables_dir, 'policy_action_recommendations.csv')
+        try:
+            enhanced_mapping.to_csv(enhanced_csv, index=False)
+            print(f"Enhanced policy recommendations saved to {enhanced_csv}")
+        except PermissionError:
+            print(f"Warning: Could not save {enhanced_csv} - file may be open in another program")
+            print("Please close the file and run again, or the file will be saved on next run")
         
         # Print summary
         print(f"\nPolicy Recommendations Summary:")

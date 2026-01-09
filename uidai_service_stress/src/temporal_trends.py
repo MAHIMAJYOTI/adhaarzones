@@ -277,7 +277,9 @@ def plot_trend_delta_chart(trend_df, output_dir, top_n=20):
     plt.tight_layout()
     
     # Save figure
-    output_path = os.path.join(output_dir, 'figures', 'stress_trend_delta.png')
+    figures_dir = os.path.join(output_dir, 'outputs', 'figures')
+    os.makedirs(figures_dir, exist_ok=True)
+    output_path = os.path.join(figures_dir, 'stress_trend_delta.png')
     plt.savefig(output_path, dpi=300, bbox_inches='tight')
     plt.close()
     
@@ -308,8 +310,9 @@ def run_temporal_trend_analysis(df, output_dir):
         return
     
     # Save trend statistics
-    os.makedirs(os.path.join(output_dir, 'tables'), exist_ok=True)
-    trend_csv = os.path.join(output_dir, 'tables', 'stress_trend_change.csv')
+    tables_dir = os.path.join(output_dir, 'outputs', 'tables')
+    os.makedirs(tables_dir, exist_ok=True)
+    trend_csv = os.path.join(tables_dir, 'stress_trend_change.csv')
     trend_df.to_csv(trend_csv, index=False)
     print(f"\nTrend change statistics saved to {trend_csv}")
     
@@ -351,7 +354,8 @@ def run_temporal_trend_analysis(df, output_dir):
     print("  - Share best practices with other districts")
     
     # Generate visualization
-    os.makedirs(os.path.join(output_dir, 'figures'), exist_ok=True)
+    figures_dir = os.path.join(output_dir, 'outputs', 'figures')
+    os.makedirs(figures_dir, exist_ok=True)
     plot_trend_delta_chart(trend_df, output_dir)
     
     print("\n" + "="*60)

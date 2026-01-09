@@ -188,7 +188,9 @@ def plot_persistence_bar_chart(persistence_df, output_dir, top_n=15):
     plt.tight_layout()
     
     # Save figure
-    output_path = os.path.join(output_dir, 'figures', 'stress_persistence_bar.png')
+    figures_dir = os.path.join(output_dir, 'outputs', 'figures')
+    os.makedirs(figures_dir, exist_ok=True)
+    output_path = os.path.join(figures_dir, 'stress_persistence_bar.png')
     plt.savefig(output_path, dpi=300, bbox_inches='tight')
     plt.close()
     
@@ -219,8 +221,9 @@ def run_stress_stability_analysis(df, output_dir):
         return
     
     # Save persistence statistics
-    os.makedirs(os.path.join(output_dir, 'tables'), exist_ok=True)
-    persistence_csv = os.path.join(output_dir, 'tables', 'stress_persistence.csv')
+    tables_dir = os.path.join(output_dir, 'outputs', 'tables')
+    os.makedirs(tables_dir, exist_ok=True)
+    persistence_csv = os.path.join(tables_dir, 'stress_persistence.csv')
     persistence_df.to_csv(persistence_csv, index=False)
     print(f"\nPersistence statistics saved to {persistence_csv}")
     
@@ -255,7 +258,8 @@ def run_stress_stability_analysis(df, output_dir):
     print("  - Targeted intervention during stress periods")
     
     # Generate visualization
-    os.makedirs(os.path.join(output_dir, 'figures'), exist_ok=True)
+    figures_dir = os.path.join(output_dir, 'outputs', 'figures')
+    os.makedirs(figures_dir, exist_ok=True)
     plot_persistence_bar_chart(persistence_df, output_dir)
     
     print("\n" + "="*60)
