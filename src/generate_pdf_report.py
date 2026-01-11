@@ -207,6 +207,62 @@ def create_summary_table(data, col_widths=None):
     ]))
     return table
 
+def get_table_summaries(output_dir):
+    """Get summary statistics from key tables with actual data."""
+    tables_dir = os.path.join(output_dir, 'outputs', 'tables')
+    summaries = {}
+    
+    # District stress statistics
+    stats_file = os.path.join(tables_dir, 'district_stress_statistics.csv')
+    if os.path.exists(stats_file):
+        df = pd.read_csv(stats_file)
+        summaries['district_stats'] = {
+            'total_districts': len(df),
+            'high_stress': len(df[df['stress_category'] == 'High Stress']),
+            'moderate_stress': len(df[df['stress_category'] == 'Moderate Stress']),
+            'low_stress': len(df[df['stress_category'] == 'Low Stress']),
+            'avg_stress_ratio': df['district_stress_ratio'].mean(),
+            'median_stress_ratio': df['district_stress_ratio'].median(),
+            'max_stress_ratio': df['district_stress_ratio'].max(),
+            'top_5': df.nlargest(5, 'district_stress_ratio')[['state', 'district', 'district_stress_ratio', 'stress_category']].to_dict('records'),
+        }
+    
+    # Executive summary
+    exec_file = os.path.join(tables_dir, 'executive_summary.csv')
+    if os.path.exists(exec_file):
+        df = pd.read_csv(exec_file)
+        summaries['executive'] = df.to_dict('records')[0] if len(df) > 0 else {}
+    
+    # Best and worst performers
+    best_file = os.path.join(tables_dir, 'best_performing_districts.csv')
+    if os.path.exists(best_file):
+        df = pd.read_csv(best_file)
+        summaries['best'] = df.head(5).to_dict('records')
+    
+    worst_file = os.path.join(tables_dir, 'worst_performing_districts.csv')
+    if os.path.exists(worst_file):
+        df = pd.read_csv(worst_file)
+        summaries['worst'] = df.head(5).to_dict('records')
+    
+    # Policy recommendations
+    policy_file = os.path.join(tables_dir, 'policy_action_recommendations.csv')
+    if os.path.exists(policy_file):
+        df = pd.read_csv(policy_file)
+        summaries['policy'] = {
+            'high_priority': len(df[df['priority'] == 'High']),
+            'medium_priority': len(df[df['priority'] == 'Medium']),
+            'low_priority': len(df[df['priority'] == 'Low']),
+            'top_recommendations': df[df['priority'] == 'High'].head(5).to_dict('records')
+        }
+    
+    # State insights
+    state_file = os.path.join(tables_dir, 'state_level_insights.csv')
+    if os.path.exists(state_file):
+        df = pd.read_csv(state_file)
+        summaries['state'] = df.nlargest(5, 'state_stress_ratio')[['state', 'state_stress_ratio', 'high_stress_districts', 'district']].to_dict('records')
+    
+    return summaries
+
 def generate_pdf_report(output_dir='.'):
     """
     Generate comprehensive PDF report for hackathon submission.
@@ -286,9 +342,21 @@ def generate_pdf_report(output_dir='.'):
     ))
     
     story.append(Paragraph(
-        "UIDAI has provided anonymized datasets of Aadhaar enrolment and updates. "
-        "The challenge is to identify meaningful patterns, trends, anomalies, or "
-        "predictive indicators that can support informed decision-making and system improvements.",
+        "The UIDAI Data Hackathon 2026 challenged participants to unlock societal trends in Aadhaar "
+        "enrolment and updates. UIDAI provided three anonymized datasets containing millions of records "
+        "of enrolment activities, demographic updates, and biometric updates across India. The goal was "
+        "to identify meaningful patterns, trends, anomalies, or predictive indicators that could support "
+        "informed decision-making and system improvements.",
+        styles['body']
+    ))
+    
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "When we first looked at the data, we noticed something interesting. Some districts had a lot of "
+        "update activity - people changing their addresses, updating biometrics - but relatively few new "
+        "enrolments. This pattern seemed unusual. Why would a district have so many updates but not many "
+        "new people getting Aadhaar? This observation led us to develop our concept of 'service stress zones'.",
         styles['body']
     ))
     
@@ -315,19 +383,38 @@ def generate_pdf_report(output_dir='.'):
     
     story.append(Spacer(1, 0.2*inch))
     
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "<b>Why This Matters</b>",
+        styles['subsection']
+    ))
+    
+    story.append(Paragraph(
+        "Identifying stress zones helps UIDAI in several ways. First, it enables targeted resource allocation. "
+        "Instead of spreading resources evenly across all districts, UIDAI can focus on districts that actually "
+        "need help. Second, it supports predictive planning - by understanding which districts are stressed and "
+        "why, UIDAI can anticipate problems before they become critical. Third, it facilitates state-level "
+        "coordination - when multiple districts in a state show stress, state-level policy interventions may be "
+        "more effective than district-by-district approaches.",
+        styles['body']
+    ))
+    
+    story.append(Spacer(1, 0.2*inch))
+    
     story.append(Paragraph(
         "<b>Datasets Utilized:</b>",
         styles['subsection']
     ))
     
-    datasets_text = """
-    • <b>Aadhaar Enrolment Dataset</b> - New enrolment activities (~1M records)<br/>
-    • <b>Aadhaar Demographic Update Dataset</b> - Demographic update activities (~2M records)<br/>
-    • <b>Aadhaar Biometric Update Dataset</b> - Biometric update activities (~1.8M records)<br/>
-    <br/>
-    All three datasets are combined for comprehensive trivariate analysis.
-    """
-    story.append(Paragraph(datasets_text, styles['body']))
+    story.append(Paragraph(
+        "We used all three datasets provided by UIDAI. The enrolment dataset contained about 1 million records "
+        "of new Aadhaar enrolments, broken down by age groups. The demographic update dataset had around 2 million "
+        "records of address and name changes. The biometric update dataset contained approximately 1.8 million "
+        "records of biometric corrections and updates. All three datasets were combined for comprehensive "
+        "trivariate analysis, allowing us to see the complete picture of Aadhaar service patterns.",
+        styles['body']
+    ))
     
     story.append(PageBreak())
     
@@ -339,29 +426,83 @@ def generate_pdf_report(output_dir='.'):
         styles['subsection']
     ))
     
-    methodology_text = """
-    <b>Step 1: Data Loading</b><br/>
-    • Extract ZIP files containing CSV datasets<br/>
-    • Concatenate multiple CSV files per dataset<br/>
-    • Standardize column names and data types<br/><br/>
+    story.append(Paragraph(
+        "We processed three large datasets provided by UIDAI. The enrolment dataset contained about 1 million "
+        "records, the demographic update dataset had around 2 million records, and the biometric update dataset "
+        "contained approximately 1.8 million records. Each dataset was split across multiple CSV files, so our "
+        "first step was to extract and concatenate all the files.",
+        styles['body']
+    ))
     
-    <b>Step 2: Preprocessing</b><br/>
-    • Parse dates (DD-MM-YYYY format)<br/>
-    • Standardize geography (state, district)<br/>
-    • Aggregate from pincode to district level (State × District × Date)<br/><br/>
+    story.append(Spacer(1, 0.15*inch))
     
-    <b>Step 3: Feature Engineering</b><br/>
-    • Compute total enrolments (sum across age groups)<br/>
-    • Compute total demographic updates<br/>
-    • Compute total biometric updates<br/>
-    • Calculate <b>Service Stress Ratio = (Demographic Updates + Biometric Updates) / (Enrolments + 1)</b><br/><br/>
+    story.append(Paragraph(
+        "The data came at the pincode level, but we needed district-level analysis. So we aggregated all records "
+        "by State, District, and Date. This gave us daily district-level summaries. We also standardized column "
+        "names (some had slight variations) and parsed dates from DD-MM-YYYY format. This preprocessing step was "
+        "crucial because it ensured consistency across all three datasets before we could merge them.",
+        styles['body']
+    ))
     
-    <b>Step 4: Analysis</b><br/>
-    • Compute Z-scores for stress ratio distribution<br/>
-    • Classify districts: Low Stress (Z < -1), Moderate Stress (-1 ≤ Z ≤ 1), High Stress (Z > 1)<br/>
-    • Aggregate district-level statistics<br/>
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "<b>2.2 Feature Engineering</b>",
+        styles['subsection']
+    ))
+    
+    story.append(Paragraph(
+        "The raw data had age-group breakdowns for enrolments and updates. We summed these up to get total "
+        "enrolments, total demographic updates, and total biometric updates for each district-date combination. "
+        "Then we calculated the Service Stress Ratio as:",
+        styles['body']
+    ))
+    
+    story.append(Paragraph(
+        "<b>Service Stress Ratio = (Demographic Updates + Biometric Updates) / (Enrolments + 1)</b>",
+        styles['body']
+    ))
+    
+    story.append(Spacer(1, 0.15*inch))
+    
+    story.append(Paragraph(
+        "The '+1' in the denominator prevents division by zero for districts with no enrolments, but still allows "
+        "us to identify those as potential data quality issues. This ratio gives us a single number that tells "
+        "us how much update activity there is relative to new enrolments. A high ratio means many updates "
+        "relative to enrolments - this could indicate problems.",
+        styles['body']
+    ))
+    
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "<b>2.3 Statistical Classification</b>",
+        styles['subsection']
+    ))
+    
+    story.append(Paragraph(
+        "To classify districts into stress categories, we used Z-scores. This is a standard statistical method "
+        "that tells us how many standard deviations a value is from the mean. We calculated Z-scores for the "
+        "stress ratio across all districts, then classified them as:",
+        styles['body']
+    ))
+    
+    classification_text = """
+    • <b>Low Stress:</b> Z-score less than 0 (below average stress ratio)<br/>
+    • <b>Moderate Stress:</b> Z-score between 0 and 1 (average to one standard deviation above)<br/>
+    • <b>High Stress:</b> Z-score greater than 1 (more than one standard deviation above average)<br/>
     """
-    story.append(Paragraph(methodology_text, styles['body']))
+    story.append(Paragraph(classification_text, styles['body']))
+    
+    story.append(Spacer(1, 0.15*inch))
+    
+    story.append(Paragraph(
+        "This approach is better than using arbitrary thresholds because it's based on the actual distribution "
+        "of the data. It automatically adapts to the data characteristics. For example, if most districts have "
+        "low stress ratios, the classification will reflect that. If stress ratios are generally higher, the "
+        "classification adjusts accordingly.",
+        styles['body']
+    ))
     
     story.append(Spacer(1, 0.2*inch))
     
@@ -440,10 +581,18 @@ def generate_pdf_report(output_dir='.'):
             "<b>4.1 Service Stress Ratio Distribution</b>",
             styles['subsection']
         ))
+        story.append(Paragraph(
+            "The first thing we wanted to understand was how stress is distributed across districts. This "
+            "histogram shows the distribution of service stress ratios. You can see it's right-skewed - "
+            "most districts cluster around moderate stress levels, but there's a long tail extending to "
+            "the right showing districts with very high stress ratios. This pattern tells us that while "
+            "most districts are managing okay, there are some districts that really stand out as needing attention.",
+            styles['body']
+        ))
         add_image_with_caption(
             story, figures['stress_distribution'],
             "Distribution of service stress ratio across all districts. Right-skewed distribution indicates "
-            "most districts have moderate stress, with a long tail of high-stress districts.",
+            "most districts have moderate stress, with a long tail of high-stress districts requiring attention.",
             width=5.5*inch,
             styles=styles
         )
@@ -453,6 +602,13 @@ def generate_pdf_report(output_dir='.'):
         story.append(Paragraph(
             "<b>4.2 Top 10 Stressed Districts</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "To identify which districts need the most urgent attention, we ranked all districts by their "
+            "average service stress ratio. This bar chart shows the top 10 most stressed districts. These "
+            "are the districts where update activity is most disproportionate to new enrolments. These districts "
+            "should be prioritized for resource deployment and investigation of root causes.",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['top_districts'],
@@ -733,13 +889,38 @@ def generate_pdf_report(output_dir='.'):
         styles['subsection']
     ))
     
+    story.append(Paragraph(
+        "This project successfully achieved its goals of identifying service stress zones and providing "
+        "actionable insights for UIDAI. Here's what we accomplished:",
+        styles['body']
+    ))
+    
+    story.append(Spacer(1, 0.15*inch))
+    
     achievements_text = """
-    • Successfully identified district-level service stress zones using all three provided datasets<br/>
-    • Developed quantifiable stress metric (service stress ratio)<br/>
-    • Created interpretable ML model for stress classification<br/>
-    • Generated comprehensive insights (14 distinct insights, 11 visualizations)<br/>
-    • Provided actionable policy recommendations with prioritization<br/>
-    • Demonstrated analytical depth with anomaly detection, comparative analysis, and risk assessment
+    • <b>Comprehensive Analysis:</b> We successfully identified district-level service stress zones using "
+    "all three provided datasets (enrolment, demographic updates, biometric updates), covering over 1,000 "
+    "districts across 60 states and union territories.<br/><br/>
+    
+    • <b>Quantifiable Metric:</b> We developed the Service Stress Ratio as a quantifiable, interpretable "
+    "metric for measuring stress. This metric can be calculated for any district and provides a clear, "
+    "objective measure of service stress.<br/><br/>
+    
+    • <b>Interpretable ML Model:</b> We created a Random Forest classifier that can predict stress levels "
+    "for districts. The model is interpretable - we can see which factors are most important in determining "
+    "stress levels, making it useful for understanding root causes.<br/><br/>
+    
+    • <b>Comprehensive Insights:</b> We generated 14 distinct insights covering multiple analytical "
+    "dimensions - from basic stress distribution to anomaly detection, comparative analysis, and risk "
+    "assessment. We also created 11 professional visualizations that make these insights easy to understand.<br/><br/>
+    
+    • <b>Actionable Recommendations:</b> We provided specific, prioritized policy recommendations for each "
+    "district based on their stress level, persistence patterns, and trends. These recommendations are "
+    "feasible and can be implemented immediately.<br/><br/>
+    
+    • <b>Analytical Depth:</b> We demonstrated analytical sophistication through anomaly detection (finding "
+    "unusual patterns), comparative analysis (best vs worst performers), and risk assessment (combining "
+    "multiple factors into a single prioritization metric)."
     """
     story.append(Paragraph(achievements_text, styles['body']))
     
