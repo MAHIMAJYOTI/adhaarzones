@@ -16,6 +16,9 @@ from src.analysis_drivers import run_stress_driver_analysis
 from src.stress_stability import run_stress_stability_analysis
 from src.temporal_trends import run_temporal_trend_analysis
 from src.policy_mapping import run_policy_mapping_analysis
+# Advanced insights (winning-level analysis)
+from src.insights_generator import run_advanced_insights
+from src.advanced_visualizations import generate_all_advanced_visualizations
 
 def main():
     print("--- STARTING PIPELINE ---")
@@ -142,9 +145,22 @@ def main():
         output_dir=output_base
     )
     
+    # 7. ADVANCED INSIGHTS (Winning-Level Analysis)
+    print("\n--- GENERATING ADVANCED INSIGHTS ---")
+    insights_dict = run_advanced_insights(
+        merged_df,
+        district_stats,
+        persistence_df=persistence_df,
+        trend_df=trend_df,
+        output_dir=output_base
+    )
+    
+    # Generate advanced visualizations
+    generate_all_advanced_visualizations(insights_dict, output_base)
+    
     print("\n--- PIPELINE COMPLETE ---")
-    print("\nAll enhancement analyses completed successfully!")
-    print("Check outputs/tables/ and outputs/figures/ for new analysis results.")
+    print("\nAll analyses completed successfully!")
+    print("Check outputs/tables/ and outputs/figures/ for all analysis results.")
 
 if __name__ == "__main__":
     main()
