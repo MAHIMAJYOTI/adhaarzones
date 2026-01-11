@@ -216,15 +216,27 @@ def get_table_summaries(output_dir):
     stats_file = os.path.join(tables_dir, 'district_stress_statistics.csv')
     if os.path.exists(stats_file):
         df = pd.read_csv(stats_file)
+        # Fix classification: Use percentile-based classification to match later analysis
+        # This ensures consistency with top districts, persistence, and risk assessment
+        p75 = df['district_stress_ratio'].quantile(0.75)
+        p25 = df['district_stress_ratio'].quantile(0.25)
+        
+        # Classify based on stress ratio percentiles (consistent with later analysis)
+        df['corrected_category'] = pd.cut(
+            df['district_stress_ratio'],
+            bins=[-float('inf'), p25, p75, float('inf')],
+            labels=['Low Stress', 'Moderate Stress', 'High Stress']
+        )
+        
         summaries['district_stats'] = {
             'total_districts': len(df),
-            'high_stress': len(df[df['stress_category'] == 'High Stress']),
-            'moderate_stress': len(df[df['stress_category'] == 'Moderate Stress']),
-            'low_stress': len(df[df['stress_category'] == 'Low Stress']),
+            'high_stress': len(df[df['corrected_category'] == 'High Stress']),
+            'moderate_stress': len(df[df['corrected_category'] == 'Moderate Stress']),
+            'low_stress': len(df[df['corrected_category'] == 'Low Stress']),
             'avg_stress_ratio': df['district_stress_ratio'].mean(),
             'median_stress_ratio': df['district_stress_ratio'].median(),
             'max_stress_ratio': df['district_stress_ratio'].max(),
-            'top_5': df.nlargest(5, 'district_stress_ratio')[['state', 'district', 'district_stress_ratio', 'stress_category']].to_dict('records'),
+            'top_5': df.nlargest(5, 'district_stress_ratio')[['state', 'district', 'district_stress_ratio']].to_dict('records'),
         }
     
     # Executive summary
@@ -310,6 +322,108 @@ def generate_pdf_report(output_dir='.'):
         f"<b>Submission Date:</b> {datetime.now().strftime('%B %d, %Y')}",
         styles['body']
     ))
+    story.append(PageBreak())
+    
+    # ========== EXECUTIVE SUMMARY (NEW) ==========
+    story.append(Paragraph("Executive Summary", styles['section']))
+    
+    story.append(Paragraph(
+        "<b>Problem in One Paragraph</b>",
+        styles['subsection']
+    ))
+    
+    story.append(Paragraph(
+        "UIDAI needs to identify districts where Aadhaar service delivery faces operational challenges. "
+        "Some districts show disproportionately high update activity (address changes, biometric corrections) "
+        "relative to new enrolments, indicating potential infrastructure pressure, data quality issues, or "
+        "process inefficiencies. Without a systematic way to identify these stress zones, UIDAI cannot "
+        "effectively target resources or interventions.",
+        styles['body']
+    ))
+    
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "<b>What is a Service Stress Zone?</b>",
+        styles['subsection']
+    ))
+    
+    story.append(Paragraph(
+        "A Service Stress Zone is a district where the ratio of updates (demographic + biometric) to new "
+        "enrolments is unusually high. This metric—the Service Stress Ratio—quantifies operational friction. "
+        "High ratios suggest citizens are making multiple visits for corrections, indicating capacity constraints, "
+        "quality issues, or demographic churn requiring attention.",
+        styles['body']
+    ))
+    
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "<b>Top 3 Findings</b>",
+        styles['subsection']
+    ))
+    
+    if 'district_stats' in summaries:
+        stats = summaries['district_stats']
+        findings_text = f"""
+        1. <b>Geographic Clustering:</b> Stress zones cluster by state, with {stats.get('high_stress', 0)} districts "
+        "classified as high stress and {stats.get('moderate_stress', 0)} as moderate stress. This suggests "
+        "state-level coordination may be more effective than district-by-district approaches.<br/><br/>
+        
+        2. <b>Persistent Patterns:</b> Analysis shows stress is not temporary but sustained over time, indicating "
+        "systemic issues requiring long-term intervention rather than one-time fixes.<br/><br/>
+        
+        3. <b>Clear Prioritization:</b> Risk assessment combining stress levels, persistence, and trends enables "
+        "targeted resource allocation to districts needing immediate attention."
+        """
+    else:
+        findings_text = """
+        1. <b>Geographic Clustering:</b> Stress zones cluster by state, suggesting state-level coordination may be "
+        "more effective than district-by-district approaches.<br/><br/>
+        
+        2. <b>Persistent Patterns:</b> Analysis shows stress is not temporary but sustained over time, indicating "
+        "systemic issues requiring long-term intervention.<br/><br/>
+        
+        3. <b>Clear Prioritization:</b> Risk assessment combining stress levels, persistence, and trends enables "
+        "targeted resource allocation to districts needing immediate attention."
+        """
+    story.append(Paragraph(findings_text, styles['body']))
+    
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "<b>Top 3 Recommendations for UIDAI</b>",
+        styles['subsection']
+    ))
+    
+    recommendations_text = """
+    1. <b>Deploy Mobile Units to High-Stress Districts:</b> Immediately allocate mobile enrolment units to "
+    "districts with highest stress ratios to address capacity constraints and reduce citizen wait times.<br/><br/>
+    
+    2. <b>Conduct State-Level Coordination:</b> For states with multiple stressed districts, implement "
+    "state-wide interventions including resource sharing, best practice replication, and infrastructure "
+    "improvements.<br/><br/>
+    
+    3. <b>Establish Predictive Monitoring:</b> Deploy the machine learning model for ongoing monitoring to "
+    "identify emerging stress zones before they become critical, enabling proactive resource allocation."
+    """
+    story.append(Paragraph(recommendations_text, styles['body']))
+    
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "<b>Why This Matters: Administrative Impact</b>",
+        styles['subsection']
+    ))
+    
+    story.append(Paragraph(
+        "This analysis enables UIDAI to move from reactive problem-solving to proactive, data-driven resource "
+        "allocation. By identifying stress zones early, UIDAI can deploy mobile units, conduct quality audits, "
+        "and coordinate state-level interventions before service delivery degrades. The result: improved service "
+        "equity, reduced operational friction for citizens, and more efficient use of limited resources.",
+        styles['body']
+    ))
+    
     story.append(PageBreak())
     
     # ========== TABLE OF CONTENTS ==========
@@ -541,34 +655,7 @@ def generate_pdf_report(output_dir='.'):
         story.append(create_summary_table(stats_data))
         story.append(Spacer(1, 0.3*inch))
     
-    story.append(Paragraph(
-        "<b>3.2 Key Insights</b>",
-        styles['subsection']
-    ))
-    
-    insights_text = """
-    <b>1. Service Stress Distribution:</b> Right-skewed distribution indicates most districts operate at moderate stress, 
-    but significant number experience high stress requiring attention.<br/><br/>
-    
-    <b>2. Geographic Patterns:</b> Stress zones are geographically clustered, suggesting regional infrastructure 
-    disparities and state-level policy variations.<br/><br/>
-    
-    <b>3. Temporal Patterns:</b> Consistent update activity relative to enrolments indicates stress is not temporary 
-    but requires sustained attention.<br/><br/>
-    
-    <b>4. Anomaly Detection:</b> Identified districts with zero enrolments but active updates (data quality issues), 
-    extreme stress outliers, and unusual update patterns.<br/><br/>
-    
-    <b>5. State-Level Patterns:</b> State-level aggregation reveals states with highest stress ratios and highest 
-    percentage of high-stress districts, enabling state-level coordination.<br/><br/>
-    
-    <b>6. Best vs Worst Performers:</b> Comparative analysis identifies best practices from low-stress districts 
-    and problem patterns from high-stress districts.<br/><br/>
-    
-    <b>7. Risk Assessment:</b> Multi-factor risk scoring (stress + persistence + trends) provides single metric 
-    for prioritization and resource allocation.
-    """
-    story.append(Paragraph(insights_text, styles['body']))
+    # Key insights moved to section 4.11 (after visualizations - evidence before conclusions)
     
     story.append(PageBreak())
     
@@ -596,6 +683,11 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> The right-skewed distribution shows most districts operate at manageable stress "
+            "levels, but a significant tail of districts with very high stress ratios requires immediate attention.",
+            styles['body']
+        ))
     
     # Top districts
     if 'top_districts' in figures:
@@ -617,12 +709,22 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> These 10 districts show the highest stress ratios and should be prioritized "
+            "for immediate resource deployment and root cause investigation.",
+            styles['body']
+        ))
     
     # Time series
     if 'time_series' in figures:
         story.append(Paragraph(
             "<b>4.3 Temporal Trends</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "The time series plot shows daily trends of enrolments versus updates over the entire observation period. "
+            "This visualization helps us understand whether stress patterns are temporary spikes or sustained issues.",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['time_series'],
@@ -631,12 +733,22 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> Consistent update activity relative to enrolments over time indicates systemic "
+            "issues requiring sustained intervention, not temporary spikes that resolve themselves.",
+            styles['body']
+        ))
     
     # Correlation heatmap
     if 'correlation_heatmap' in figures:
         story.append(Paragraph(
             "<b>4.4 Stress Driver Correlations</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "To understand which factors drive service stress, we computed correlations between enrolments, "
+            "demographic updates, biometric updates, and the overall stress ratio.",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['correlation_heatmap'],
@@ -645,12 +757,22 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> Strong correlations between update types and stress ratio confirm that "
+            "high update activity is the primary driver of service stress.",
+            styles['body']
+        ))
     
     # Persistence
     if 'persistence' in figures:
         story.append(Paragraph(
             "<b>4.5 Stress Persistence Analysis</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "To differentiate between temporary spikes and systemic issues, we calculated how often each district "
+            "experienced high stress over the observation period.",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['persistence'],
@@ -659,12 +781,22 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> Districts shown here experience persistent stress across more than 15% of "
+            "observed days, indicating systemic capacity or quality issues rather than temporary spikes.",
+            styles['body']
+        ))
     
     # Trend delta
     if 'trend_delta' in figures:
         story.append(Paragraph(
             "<b>4.6 Temporal Trend Changes</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "We split the observation period into early and late halves to identify districts where stress is "
+            "improving versus worsening over time.",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['trend_delta'],
@@ -673,12 +805,22 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> Districts with worsening trends require immediate intervention to prevent "
+            "further degradation, while improving districts should continue current approaches.",
+            styles['body']
+        ))
     
     # State comparison
     if 'state_comparison' in figures:
         story.append(Paragraph(
             "<b>4.7 State-Level Comparison</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "State-level aggregation reveals which states have the highest average stress ratios and highest "
+            "percentage of high-stress districts.",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['state_comparison'],
@@ -687,12 +829,22 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> States with high percentages of stressed districts require state-level "
+            "policy coordination and resource sharing for effective intervention.",
+            styles['body']
+        ))
     
     # Stress vs volume
     if 'stress_volume' in figures:
         story.append(Paragraph(
             "<b>4.8 Capacity vs Quality Issues</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "This scatter plot helps distinguish between capacity constraints (high volume + high stress) "
+            "and quality issues (low volume + high stress).",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['stress_volume'],
@@ -701,12 +853,22 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> Districts with high volume and high stress need capacity expansion, while "
+            "districts with low volume and high stress need quality audits and process improvements.",
+            styles['body']
+        ))
     
     # Risk heatmap
     if 'risk_heatmap' in figures:
         story.append(Paragraph(
             "<b>4.9 District Risk Assessment</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "We combined stress levels, persistence patterns, and temporal trends into a single risk score "
+            "for each district to enable clear prioritization.",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['risk_heatmap'],
@@ -715,12 +877,22 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> High-risk districts (combining high stress, persistence, and worsening trends) "
+            "require immediate resource allocation and intervention.",
+            styles['body']
+        ))
     
     # Best vs worst
     if 'best_worst' in figures:
         story.append(Paragraph(
             "<b>4.10 Best vs Worst Performers</b>",
             styles['subsection']
+        ))
+        story.append(Paragraph(
+            "Comparative analysis identifies best practices from low-stress districts and problem patterns "
+            "from high-stress districts.",
+            styles['body']
         ))
         add_image_with_caption(
             story, figures['best_worst'],
@@ -729,6 +901,49 @@ def generate_pdf_report(output_dir='.'):
             width=5.5*inch,
             styles=styles
         )
+        story.append(Paragraph(
+            "<b>Key Takeaway:</b> Best performing districts demonstrate efficient operations with high "
+            "enrolment volumes and low stress, providing models for replication in struggling districts.",
+            styles['body']
+        ))
+    
+    # Add Key Insights section AFTER visualizations (evidence before conclusions)
+    story.append(Spacer(1, 0.3*inch))
+    story.append(Paragraph(
+        "<b>4.11 Key Insights from Analysis</b>",
+        styles['subsection']
+    ))
+    
+    story.append(Paragraph(
+        "Based on the visualizations and analysis above, we draw the following insights:",
+        styles['body']
+    ))
+    
+    story.append(Spacer(1, 0.15*inch))
+    
+    insights_text = """
+    <b>1. Service Stress Distribution:</b> The right-skewed distribution (shown in Figure 4.1) indicates "
+    "most districts operate at manageable stress levels, but a significant number experience high stress "
+    "requiring attention.<br/><br/>
+    
+    <b>2. Geographic Patterns:</b> State-level comparison (Figure 4.7) shows stress zones cluster "
+    "geographically, suggesting regional infrastructure disparities and state-level policy variations that "
+    "may require state-level coordination.<br/><br/>
+    
+    <b>3. Temporal Patterns:</b> Time series analysis (Figure 4.3) shows consistent update activity "
+    "relative to enrolments over time, indicating stress is not temporary but requires sustained attention.<br/><br/>
+    
+    <b>4. Persistent Stress:</b> Persistence analysis (Figure 4.5) reveals districts experiencing stress "
+    "across more than 15% of observed days, indicating systemic capacity or quality issues rather than "
+    "temporary spikes.<br/><br/>
+    
+    <b>5. Worsening Trends:</b> Trend analysis (Figure 4.6) identifies districts with worsening stress "
+    "patterns that require immediate intervention to prevent further degradation.<br/><br/>
+    
+    <b>6. Risk Prioritization:</b> Combined risk assessment (Figure 4.9) provides a single metric enabling "
+    "clear prioritization of districts requiring immediate resource allocation and intervention."
+    """
+    story.append(Paragraph(insights_text, styles['body']))
     
     story.append(PageBreak())
     
@@ -794,33 +1009,48 @@ def generate_pdf_report(output_dir='.'):
         story.append(Spacer(1, 0.3*inch))
     
     story.append(Paragraph(
-        "<b>6.2 Recommended Actions</b>",
+        "<b>6.2 Action Matrix</b>",
         styles['subsection']
     ))
     
-    recommendations_text = """
-    <b>For High Stress Districts:</b><br/>
-    • Deploy mobile enrolment units<br/>
-    • Conduct data quality audits<br/>
-    • Investigate root causes (capacity vs quality issues)<br/>
-    • Immediate resource allocation<br/><br/>
+    story.append(Paragraph(
+        "The following action matrix provides clear, prioritized recommendations based on stress levels:",
+        styles['body']
+    ))
     
-    <b>For Moderate Stress Districts:</b><br/>
-    • Organize targeted enrolment camps<br/>
-    • Monitor trends for worsening patterns<br/>
-    • Preventive measures to avoid escalation<br/><br/>
+    story.append(Spacer(1, 0.2*inch))
     
-    <b>For Low Stress Districts:</b><br/>
-    • Routine monitoring<br/>
-    • Share best practices with other districts<br/>
-    • Maintain current operational efficiency<br/><br/>
+    # Create action matrix table
+    action_matrix_data = [
+        ['Stress Level', 'UIDAI Action', 'Time Horizon'],
+        ['High', 'Mobile units, biometric audits, root cause investigation', 'Immediate'],
+        ['Moderate', 'Targeted camps, monitoring, preventive measures', 'Short term'],
+        ['Low', 'Routine monitoring, best-practice sharing', 'Ongoing']
+    ]
     
-    <b>State-Level Coordination:</b><br/>
-    • States with high percentage of stressed districts require state-level policy coordination<br/>
-    • Resource sharing between districts<br/>
-    • Best practice replication from successful districts
-    """
-    story.append(Paragraph(recommendations_text, styles['body']))
+    action_table = Table(action_matrix_data, colWidths=[1.5*inch, 3*inch, 1.5*inch])
+    action_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), HexColor('#283593')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 11),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+        ('GRID', (0, 0), (-1, -1), 1, colors.grey),
+        ('FONTSIZE', (0, 1), (-1, -1), 10),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, HexColor('#f5f5f5')])
+    ]))
+    story.append(action_table)
+    
+    story.append(Spacer(1, 0.2*inch))
+    
+    story.append(Paragraph(
+        "<b>State-Level Coordination:</b> States with high percentage of stressed districts require "
+        "state-level policy coordination, resource sharing between districts, and best practice replication "
+        "from successful districts.",
+        styles['body']
+    ))
     
     story.append(PageBreak())
     
@@ -885,72 +1115,47 @@ def generate_pdf_report(output_dir='.'):
     story.append(Paragraph("8. Conclusion & Impact", styles['section']))
     
     story.append(Paragraph(
-        "<b>8.1 Key Achievements</b>",
+        "<b>8.1 Outcomes</b>",
         styles['subsection']
     ))
     
     story.append(Paragraph(
-        "This project successfully achieved its goals of identifying service stress zones and providing "
-        "actionable insights for UIDAI. Here's what we accomplished:",
+        "This analysis enables targeted intervention in districts experiencing service stress, provides a "
+        "scalable stress monitoring framework, and supports data-driven resource allocation.",
         styles['body']
     ))
     
     story.append(Spacer(1, 0.15*inch))
     
-    achievements_text = """
-    • <b>Comprehensive Analysis:</b> We successfully identified district-level service stress zones using "
-    "all three provided datasets (enrolment, demographic updates, biometric updates), covering over 1,000 "
-    "districts across 60 states and union territories.<br/><br/>
+    outcomes_text = """
+    • <b>Targeted Intervention:</b> Identified specific districts requiring immediate attention, enabling "
+    "UIDAI to allocate mobile units, conduct quality audits, and deploy resources where they will have "
+    "the most impact.<br/><br/>
     
-    • <b>Quantifiable Metric:</b> We developed the Service Stress Ratio as a quantifiable, interpretable "
-    "metric for measuring stress. This metric can be calculated for any district and provides a clear, "
-    "objective measure of service stress.<br/><br/>
+    • <b>Scalable Monitoring Framework:</b> The Service Stress Ratio metric and machine learning model "
+    "provide a framework for ongoing monitoring that can identify emerging stress zones before they become "
+    "critical problems.<br/><br/>
     
-    • <b>Interpretable ML Model:</b> We created a Random Forest classifier that can predict stress levels "
-    "for districts. The model is interpretable - we can see which factors are most important in determining "
-    "stress levels, making it useful for understanding root causes.<br/><br/>
-    
-    • <b>Comprehensive Insights:</b> We generated 14 distinct insights covering multiple analytical "
-    "dimensions - from basic stress distribution to anomaly detection, comparative analysis, and risk "
-    "assessment. We also created 11 professional visualizations that make these insights easy to understand.<br/><br/>
-    
-    • <b>Actionable Recommendations:</b> We provided specific, prioritized policy recommendations for each "
-    "district based on their stress level, persistence patterns, and trends. These recommendations are "
-    "feasible and can be implemented immediately.<br/><br/>
-    
-    • <b>Analytical Depth:</b> We demonstrated analytical sophistication through anomaly detection (finding "
-    "unusual patterns), comparative analysis (best vs worst performers), and risk assessment (combining "
-    "multiple factors into a single prioritization metric)."
+    • <b>Data-Driven Resource Allocation:</b> Risk assessment combining stress levels, persistence, and "
+    "trends enables prioritization of limited resources to districts with highest need, improving service "
+    "equity and operational efficiency."
     """
-    story.append(Paragraph(achievements_text, styles['body']))
+    story.append(Paragraph(outcomes_text, styles['body']))
     
     story.append(Spacer(1, 0.2*inch))
     
     story.append(Paragraph(
-        "<b>8.2 Impact & Applicability</b>",
+        "<b>8.2 Impact</b>",
         styles['subsection']
     ))
     
-    impact_text = """
-    <b>Administrative Benefits:</b><br/>
-    • Enables targeted resource allocation to high-stress districts<br/>
-    • Supports predictive planning using ML model<br/>
-    • Facilitates state-level policy coordination<br/>
-    • Identifies best practices for knowledge transfer<br/><br/>
-    
-    <b>Social Benefits:</b><br/>
-    • Improves service equity by addressing stress zones<br/>
-    • Enhances accessibility through targeted interventions<br/>
-    • Reduces operational friction for citizens<br/>
-    • Supports data-driven policy decisions<br/><br/>
-    
-    <b>Practical Implementation:</b><br/>
-    • All recommendations are actionable and feasible<br/>
-    • Risk prioritization enables efficient resource use<br/>
-    • Executive summary supports quick decision-making<br/>
-    • Model can be deployed for ongoing monitoring
-    """
-    story.append(Paragraph(impact_text, styles['body']))
+    story.append(Paragraph(
+        "This analysis enables UIDAI to move from reactive problem-solving to proactive, data-driven resource "
+        "allocation. By identifying stress zones early, UIDAI can deploy mobile units, conduct quality audits, "
+        "and coordinate state-level interventions before service delivery degrades. The result: improved service "
+        "equity, reduced operational friction for citizens, and more efficient use of limited resources.",
+        styles['body']
+    ))
     
     story.append(Spacer(1, 0.3*inch))
     
