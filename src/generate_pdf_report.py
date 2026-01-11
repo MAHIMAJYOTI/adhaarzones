@@ -159,19 +159,19 @@ def create_custom_styles():
         'bullet': bullet_style
     }
 
-def add_image_with_caption(story, img_path, caption, width=6*inch, styles=None):
-    """Add an image with caption to the story."""
+def add_image_with_caption(story, img_path, caption, width=5.5*inch, styles=None):
+    """Add an image with caption, keeping title, image, and caption together."""
     if not os.path.exists(img_path):
         return False
     
     try:
-        img = Image(img_path, width=width, height=width*0.75)  # Maintain aspect ratio
-        story.append(Spacer(1, 0.2*inch))
+        img = Image(img_path, width=width, height=width*0.75)
+        story.append(Spacer(1, 0.12*inch))
         story.append(img)
-        story.append(Spacer(1, 0.1*inch))
+        story.append(Spacer(1, 0.08*inch))
         if caption:
             story.append(Paragraph(f"<i>{caption}</i>", styles['body']))
-        story.append(Spacer(1, 0.2*inch))
+        story.append(Spacer(1, 0.12*inch))
         return True
     except Exception as e:
         print(f"Warning: Could not add image {img_path}: {e}")
@@ -533,28 +533,20 @@ def generate_pdf_report(output_dir='.'):
     story.append(PageBreak())
     
     # ========== 2. METHODOLOGY ==========
-    story.append(Paragraph("2. Methodology & Approach", styles['section']))
+    story.append(KeepTogether([
+        Paragraph("2. Methodology & Approach", styles['section']),
+        Spacer(1, 0.15*inch),
+        Paragraph(
+            "<b>2.1 Data Processing Pipeline</b>",
+            styles['subsection']
+        ),
+        Spacer(1, 0.1*inch)
+    ]))
     
     story.append(Paragraph(
-        "<b>2.1 Data Processing Pipeline</b>",
-        styles['subsection']
-    ))
-    
-    story.append(Paragraph(
-        "We processed three large datasets provided by UIDAI. The enrolment dataset contained about 1 million "
-        "records, the demographic update dataset had around 2 million records, and the biometric update dataset "
-        "contained approximately 1.8 million records. Each dataset was split across multiple CSV files, so our "
-        "first step was to extract and concatenate all the files.",
-        styles['body']
-    ))
-    
-    story.append(Spacer(1, 0.15*inch))
-    
-    story.append(Paragraph(
-        "The data came at the pincode level, but we needed district-level analysis. So we aggregated all records "
-        "by State, District, and Date. This gave us daily district-level summaries. We also standardized column "
-        "names (some had slight variations) and parsed dates from DD-MM-YYYY format. This preprocessing step was "
-        "crucial because it ensured consistency across all three datasets before we could merge them.",
+        "Three datasets were processed: enrolment (~1M records), demographic updates (~2M records), and "
+        "biometric updates (~1.8M records). Data was aggregated from pincode to district level (State × "
+        "District × Date), standardized, and merged to create daily district-level summaries.",
         styles['body']
     ))
     
@@ -595,26 +587,22 @@ def generate_pdf_report(output_dir='.'):
     ))
     
     story.append(Paragraph(
-        "To classify districts into stress categories, we used Z-scores. This is a standard statistical method "
-        "that tells us how many standard deviations a value is from the mean. We calculated Z-scores for the "
-        "stress ratio across all districts, then classified them as:",
+        "Z-scores classify districts into stress categories based on standard deviations from the mean:",
         styles['body']
     ))
     
     classification_text = """
-    • <b>Low Stress:</b> Z-score less than 0 (below average stress ratio)<br/>
-    • <b>Moderate Stress:</b> Z-score between 0 and 1 (average to one standard deviation above)<br/>
-    • <b>High Stress:</b> Z-score greater than 1 (more than one standard deviation above average)<br/>
+    • <b>Low Stress:</b> Z-score less than 0 (below average)<br/>
+    • <b>Moderate Stress:</b> Z-score between 0 and 1 (average to one SD above)<br/>
+    • <b>High Stress:</b> Z-score greater than 1 (more than one SD above average)<br/>
     """
     story.append(Paragraph(classification_text, styles['body']))
     
-    story.append(Spacer(1, 0.15*inch))
+    story.append(Spacer(1, 0.1*inch))
     
     story.append(Paragraph(
-        "This approach is better than using arbitrary thresholds because it's based on the actual distribution "
-        "of the data. It automatically adapts to the data characteristics. For example, if most districts have "
-        "low stress ratios, the classification will reflect that. If stress ratios are generally higher, the "
-        "classification adjusts accordingly.",
+        "This statistical approach adapts to data characteristics, providing data-driven classification without "
+        "arbitrary thresholds.",
         styles['body']
     ))
     
@@ -662,20 +650,22 @@ def generate_pdf_report(output_dir='.'):
     # ========== 4. VISUALIZATIONS ==========
     story.append(Paragraph("4. Visualizations & Findings", styles['section']))
     
-    # Stress distribution
+    # Stress distribution - Keep together
     if 'stress_distribution' in figures:
-        story.append(Paragraph(
-            "<b>4.1 Service Stress Ratio Distribution</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "The first thing we wanted to understand was how stress is distributed across districts. This "
-            "histogram shows the distribution of service stress ratios. You can see it's right-skewed - "
-            "most districts cluster around moderate stress levels, but there's a long tail extending to "
-            "the right showing districts with very high stress ratios. This pattern tells us that while "
-            "most districts are managing okay, there are some districts that really stand out as needing attention.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.1 Service Stress Ratio Distribution</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "The distribution of service stress ratios across districts shows a right-skewed pattern. "
+                "Most districts cluster around moderate stress levels, with a long tail of districts "
+                "experiencing very high stress ratios requiring attention.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['stress_distribution'],
             "Distribution of service stress ratio across all districts. Right-skewed distribution indicates "
@@ -684,24 +674,27 @@ def generate_pdf_report(output_dir='.'):
             styles=styles
         )
         story.append(Paragraph(
-            "<b>Key Takeaway:</b> The right-skewed distribution shows most districts operate at manageable stress "
-            "levels, but a significant tail of districts with very high stress ratios requires immediate attention.",
+            "<b>Key Takeaway:</b> Most districts operate at manageable stress levels, but a significant tail "
+            "of districts with very high stress ratios requires immediate attention.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Top districts
+    # Top districts - Keep together
     if 'top_districts' in figures:
-        story.append(Paragraph(
-            "<b>4.2 Top 10 Stressed Districts</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "To identify which districts need the most urgent attention, we ranked all districts by their "
-            "average service stress ratio. This bar chart shows the top 10 most stressed districts. These "
-            "are the districts where update activity is most disproportionate to new enrolments. These districts "
-            "should be prioritized for resource deployment and investigation of root causes.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.2 Top 10 Stressed Districts</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Ranking districts by average service stress ratio identifies the top 10 most stressed districts "
+                "requiring immediate attention and resource deployment.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['top_districts'],
             "Top 10 districts by average service stress ratio. These districts require immediate attention "
@@ -714,18 +707,23 @@ def generate_pdf_report(output_dir='.'):
             "for immediate resource deployment and root cause investigation.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Time series
+    # Time series - Keep together
     if 'time_series' in figures:
-        story.append(Paragraph(
-            "<b>4.3 Temporal Trends</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "The time series plot shows daily trends of enrolments versus updates over the entire observation period. "
-            "This visualization helps us understand whether stress patterns are temporary spikes or sustained issues.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.3 Temporal Trends</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Daily trends of enrolments versus updates over the observation period reveal whether stress "
+                "patterns are temporary spikes or sustained issues.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['time_series'],
             "Daily trend showing enrolments vs updates over time. Consistent patterns indicate systemic "
@@ -738,18 +736,22 @@ def generate_pdf_report(output_dir='.'):
             "issues requiring sustained intervention, not temporary spikes that resolve themselves.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Correlation heatmap
+    # Correlation heatmap - Keep together
     if 'correlation_heatmap' in figures:
-        story.append(Paragraph(
-            "<b>4.4 Stress Driver Correlations</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "To understand which factors drive service stress, we computed correlations between enrolments, "
-            "demographic updates, biometric updates, and the overall stress ratio.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.4 Stress Driver Correlations</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Correlation analysis identifies which factors drive service stress.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['correlation_heatmap'],
             "Correlation matrix showing relationships between stress components. Helps identify which "
@@ -762,18 +764,23 @@ def generate_pdf_report(output_dir='.'):
             "high update activity is the primary driver of service stress.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Persistence
+    # Persistence - Keep together
     if 'persistence' in figures:
-        story.append(Paragraph(
-            "<b>4.5 Stress Persistence Analysis</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "To differentiate between temporary spikes and systemic issues, we calculated how often each district "
-            "experienced high stress over the observation period.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.5 Stress Persistence Analysis</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Calculating how often districts experience high stress differentiates temporary spikes from "
+                "systemic issues requiring long-term intervention.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['persistence'],
             "Districts with persistent stress (systemic issues) vs temporary spikes. Persistent stress "
@@ -786,18 +793,23 @@ def generate_pdf_report(output_dir='.'):
             "observed days, indicating systemic capacity or quality issues rather than temporary spikes.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Trend delta
+    # Trend delta - Keep together
     if 'trend_delta' in figures:
-        story.append(Paragraph(
-            "<b>4.6 Temporal Trend Changes</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "We split the observation period into early and late halves to identify districts where stress is "
-            "improving versus worsening over time.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.6 Temporal Trend Changes</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Comparing early and late periods identifies districts where stress is improving versus "
+                "worsening over time.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['trend_delta'],
             "Temporal trend analysis showing districts with improving vs worsening stress. Worsening "
@@ -810,18 +822,23 @@ def generate_pdf_report(output_dir='.'):
             "further degradation, while improving districts should continue current approaches.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # State comparison
+    # State comparison - Keep together
     if 'state_comparison' in figures:
-        story.append(Paragraph(
-            "<b>4.7 State-Level Comparison</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "State-level aggregation reveals which states have the highest average stress ratios and highest "
-            "percentage of high-stress districts.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.7 State-Level Comparison</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "State-level aggregation reveals which states have the highest average stress ratios and "
+                "highest percentage of high-stress districts.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['state_comparison'],
             "State-level stress comparison showing average stress ratios and percentage of high-stress "
@@ -834,18 +851,23 @@ def generate_pdf_report(output_dir='.'):
             "policy coordination and resource sharing for effective intervention.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Stress vs volume
+    # Stress vs volume - Keep together
     if 'stress_volume' in figures:
-        story.append(Paragraph(
-            "<b>4.8 Capacity vs Quality Issues</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "This scatter plot helps distinguish between capacity constraints (high volume + high stress) "
-            "and quality issues (low volume + high stress).",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.8 Capacity vs Quality Issues</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "This scatter plot distinguishes between capacity constraints (high volume + high stress) "
+                "and quality issues (low volume + high stress), enabling targeted interventions.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['stress_volume'],
             "Scatter plot identifying capacity constraints (high volume + high stress) vs quality issues "
@@ -858,18 +880,23 @@ def generate_pdf_report(output_dir='.'):
             "districts with low volume and high stress need quality audits and process improvements.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Risk heatmap
+    # Risk heatmap - Keep together
     if 'risk_heatmap' in figures:
-        story.append(Paragraph(
-            "<b>4.9 District Risk Assessment</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "We combined stress levels, persistence patterns, and temporal trends into a single risk score "
-            "for each district to enable clear prioritization.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.9 District Risk Assessment</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Combining stress levels, persistence patterns, and temporal trends into a single risk score "
+                "enables clear prioritization of districts requiring immediate attention.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['risk_heatmap'],
             "Visual risk assessment combining stress, persistence, and trends. Provides single metric "
@@ -882,18 +909,23 @@ def generate_pdf_report(output_dir='.'):
             "require immediate resource allocation and intervention.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Best vs worst
+    # Best vs worst - Keep together
     if 'best_worst' in figures:
-        story.append(Paragraph(
-            "<b>4.10 Best vs Worst Performers</b>",
-            styles['subsection']
-        ))
-        story.append(Paragraph(
-            "Comparative analysis identifies best practices from low-stress districts and problem patterns "
-            "from high-stress districts.",
-            styles['body']
-        ))
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.10 Best vs Worst Performers</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Comparative analysis identifies best practices from low-stress districts and problem patterns "
+                "from high-stress districts, enabling knowledge transfer.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
         add_image_with_caption(
             story, figures['best_worst'],
             "Comparison of best performing districts (low stress, high enrolment) vs worst performing "
@@ -906,42 +938,35 @@ def generate_pdf_report(output_dir='.'):
             "enrolment volumes and low stress, providing models for replication in struggling districts.",
             styles['body']
         ))
+        story.append(Spacer(1, 0.15*inch))
     
-    # Add Key Insights section AFTER visualizations (evidence before conclusions)
-    story.append(Spacer(1, 0.3*inch))
-    story.append(Paragraph(
-        "<b>4.11 Key Insights from Analysis</b>",
-        styles['subsection']
-    ))
-    
-    story.append(Paragraph(
-        "Based on the visualizations and analysis above, we draw the following insights:",
-        styles['body']
-    ))
-    
-    story.append(Spacer(1, 0.15*inch))
+    # Add Key Insights section AFTER visualizations (evidence before conclusions) - Condensed
+    story.append(Spacer(1, 0.2*inch))
+    story.append(KeepTogether([
+        Paragraph(
+            "<b>4.11 Key Insights from Analysis</b>",
+            styles['subsection']
+        ),
+        Spacer(1, 0.1*inch),
+        Paragraph(
+            "UIDAI should prioritize the following:",
+            styles['body']
+        ),
+        Spacer(1, 0.1*inch)
+    ]))
     
     insights_text = """
-    <b>1. Service Stress Distribution:</b> The right-skewed distribution (shown in Figure 4.1) indicates "
-    "most districts operate at manageable stress levels, but a significant number experience high stress "
-    "requiring attention.<br/><br/>
+    • <b>State-Level Coordination:</b> Geographic clustering of stress zones suggests state-level "
+    "interventions may be more effective than district-by-district approaches.<br/><br/>
     
-    <b>2. Geographic Patterns:</b> State-level comparison (Figure 4.7) shows stress zones cluster "
-    "geographically, suggesting regional infrastructure disparities and state-level policy variations that "
-    "may require state-level coordination.<br/><br/>
+    • <b>Sustained Intervention Required:</b> Persistent stress patterns indicate systemic issues "
+    "requiring long-term solutions, not temporary fixes.<br/><br/>
     
-    <b>3. Temporal Patterns:</b> Time series analysis (Figure 4.3) shows consistent update activity "
-    "relative to enrolments over time, indicating stress is not temporary but requires sustained attention.<br/><br/>
+    • <b>Immediate Action for Worsening Districts:</b> Districts with worsening trends require "
+    "immediate intervention to prevent further service degradation.<br/><br/>
     
-    <b>4. Persistent Stress:</b> Persistence analysis (Figure 4.5) reveals districts experiencing stress "
-    "across more than 15% of observed days, indicating systemic capacity or quality issues rather than "
-    "temporary spikes.<br/><br/>
-    
-    <b>5. Worsening Trends:</b> Trend analysis (Figure 4.6) identifies districts with worsening stress "
-    "patterns that require immediate intervention to prevent further degradation.<br/><br/>
-    
-    <b>6. Risk Prioritization:</b> Combined risk assessment (Figure 4.9) provides a single metric enabling "
-    "clear prioritization of districts requiring immediate resource allocation and intervention."
+    • <b>Risk-Based Resource Allocation:</b> Combined risk assessment enables prioritization of "
+    "limited resources to districts with highest need, maximizing impact."
     """
     story.append(Paragraph(insights_text, styles['body']))
     
@@ -958,19 +983,11 @@ def generate_pdf_report(output_dir='.'):
     model_text = """
     <b>Algorithm:</b> Random Forest Classifier<br/><br/>
     
-    <b>Why Random Forest?</b><br/>
-    • Interpretable (feature importance)<br/>
-    • Handles non-linear relationships<br/>
-    • Robust to outliers<br/>
-    • No hyperparameter tuning needed (simple, as required)<br/><br/>
+    <b>Features:</b> Total enrolments, demographic updates, biometric updates, service stress ratio<br/><br/>
     
-    <b>Features:</b><br/>
-    • Total enrolments<br/>
-    • Total demographic updates<br/>
-    • Total biometric updates<br/>
-    • Service stress ratio<br/><br/>
+    <b>Target:</b> Stress category (Low, Moderate, High) based on Z-score classification<br/><br/>
     
-    <b>Target Variable:</b> Stress category (Low, Moderate, High) based on Z-score classification
+    <b>Utility:</b> Enables predictive monitoring to identify emerging stress zones before they become critical.
     """
     story.append(Paragraph(model_text, styles['body']))
     
@@ -1008,17 +1025,18 @@ def generate_pdf_report(output_dir='.'):
         story.append(create_summary_table(policy_data))
         story.append(Spacer(1, 0.3*inch))
     
-    story.append(Paragraph(
-        "<b>6.2 Action Matrix</b>",
-        styles['subsection']
-    ))
-    
-    story.append(Paragraph(
-        "The following action matrix provides clear, prioritized recommendations based on stress levels:",
-        styles['body']
-    ))
-    
-    story.append(Spacer(1, 0.2*inch))
+    story.append(KeepTogether([
+        Paragraph(
+            "<b>6.2 Action Matrix</b>",
+            styles['subsection']
+        ),
+        Spacer(1, 0.1*inch),
+        Paragraph(
+            "The following action matrix provides clear, prioritized recommendations based on stress levels:",
+            styles['body']
+        ),
+        Spacer(1, 0.15*inch)
+    ]))
     
     # Create action matrix table
     action_matrix_data = [
@@ -1055,12 +1073,15 @@ def generate_pdf_report(output_dir='.'):
     story.append(PageBreak())
     
     # ========== 7. TECHNICAL IMPLEMENTATION ==========
-    story.append(Paragraph("7. Technical Implementation", styles['section']))
-    
-    story.append(Paragraph(
-        "<b>7.1 Technology Stack</b>",
-        styles['subsection']
-    ))
+    story.append(KeepTogether([
+        Paragraph("7. Technical Implementation", styles['section']),
+        Spacer(1, 0.15*inch),
+        Paragraph(
+            "<b>7.1 Technology Stack</b>",
+            styles['subsection']
+        ),
+        Spacer(1, 0.1*inch)
+    ]))
     
     tech_text = """
     <b>Programming Language:</b> Python 3.7+<br/><br/>
