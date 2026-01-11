@@ -156,7 +156,7 @@ def main():
     )
     
     # Generate advanced visualizations
-    generate_all_advanced_visualizations(insights_dict, output_base)
+    generate_all_advanced_visualizations(insights_dict, output_base, merged_df=merged_df)
     
     print("\n--- PIPELINE COMPLETE ---")
     print("\nAll analyses completed successfully!")

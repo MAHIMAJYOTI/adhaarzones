@@ -163,9 +163,18 @@ def plot_best_vs_worst(best_df, worst_df, output_dir):
     
     print(f"Best vs worst comparison saved to {output_path}")
 
-def generate_all_advanced_visualizations(insights_dict, output_dir):
+def generate_all_advanced_visualizations(insights_dict, output_dir, merged_df=None):
     """
     Generate all advanced visualizations.
+    
+    Parameters:
+    -----------
+    insights_dict : dict
+        Dictionary containing insights from run_advanced_insights
+    output_dir : str
+        Base output directory
+    merged_df : pd.DataFrame, optional
+        Merged dataset for stress vs volume scatter plot
     """
     os.makedirs(os.path.join(output_dir, 'outputs', 'figures'), exist_ok=True)
     
@@ -185,6 +194,10 @@ def generate_all_advanced_visualizations(insights_dict, output_dir):
     
     if 'risk_assessment' in insights_dict:
         plot_risk_heatmap(insights_dict['risk_assessment'], output_dir)
+    
+    # Generate stress vs volume scatter if merged_df is provided
+    if merged_df is not None:
+        plot_stress_vs_volume_scatter(merged_df, output_dir)
     
     print("\n" + "="*60)
     print("Advanced Visualizations Complete")
