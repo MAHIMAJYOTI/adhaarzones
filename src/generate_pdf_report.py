@@ -20,12 +20,13 @@ import os
 import sys
 from datetime import datetime
 import pandas as pd
+from extract_notebook_code import get_all_notebook_code, format_code_for_pdf
 from reportlab.lib.pagesizes import letter, A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Image, Table, TableStyle,
-    PageBreak, KeepTogether
+    PageBreak, KeepTogether, Preformatted
 )
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_JUSTIFY
@@ -151,12 +152,29 @@ def create_custom_styles():
         spaceAfter=8
     )
     
+    # Code style
+    code_style = ParagraphStyle(
+        'CodeStyle',
+        parent=styles['Code'],
+        fontSize=8,
+        leading=10,
+        leftIndent=12,
+        rightIndent=12,
+        spaceAfter=8,
+        fontName='Courier',
+        backColor=HexColor('#f5f5f5'),
+        borderColor=HexColor('#cccccc'),
+        borderWidth=1,
+        borderPadding=5
+    )
+    
     return {
         'title': title_style,
         'section': section_style,
         'subsection': subsection_style,
         'body': body_style,
-        'bullet': bullet_style
+        'bullet': bullet_style,
+        'code': code_style
     }
 
 def add_image_with_caption(story, img_path, caption, width=5.5*inch, styles=None):
@@ -275,7 +293,7 @@ def get_table_summaries(output_dir):
     
     return summaries
 
-def generate_pdf_report(output_dir='.'):
+def generate_pdf_report_old(output_dir='.'):
     """
     Generate comprehensive PDF report for hackathon submission.
     
