@@ -1,20 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  output: 'standalone',
-  // Allow loading CSV files
-  webpack: (config) => {
-    config.module.rules.push({
-      test: /\.csv$/,
-      loader: 'csv-loader',
-      options: {
-        dynamicTyping: true,
-        header: true,
-        skipEmptyLines: true
-      }
-    });
-    return config;
-  }
+  // Remove standalone output for Vercel deployment
+  // output: 'standalone',
+  // CSV files are loaded via fetch, not webpack
+  // No need for csv-loader
 }
 
 module.exports = nextConfig
