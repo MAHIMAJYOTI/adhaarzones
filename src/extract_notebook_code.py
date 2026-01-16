@@ -98,3 +98,5 @@ def format_code_for_pdf(code_text, max_width=80):
     
     return '\n'.join(formatted_lines)
 
+
+

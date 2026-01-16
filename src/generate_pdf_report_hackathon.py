@@ -31,6 +31,7 @@ def get_figure_paths(output_dir):
     """Get all figure paths that exist."""
     figures_dir = os.path.join(output_dir, 'outputs', 'figures')
     figure_files = {
+        # Original visualizations
         'stress_distribution': 'stress_ratio_distribution.png',
         'top_districts': 'top_10_stressed_districts.png',
         'time_series': 'time_series_trend.png',
@@ -41,7 +42,15 @@ def get_figure_paths(output_dir):
         'state_comparison': 'state_comparison.png',
         'stress_volume': 'stress_vs_volume.png',
         'risk_heatmap': 'risk_heatmap.png',
-        'best_worst': 'best_vs_worst_districts.png'
+        'best_worst': 'best_vs_worst_districts.png',
+        # Enhanced visualizations
+        'age_group_analysis': 'age_group_analysis.png',
+        'temporal_patterns': 'temporal_patterns.png',
+        'efficiency_metrics': 'efficiency_metrics.png',
+        'update_type_breakdown': 'update_type_breakdown.png',
+        'geographic_clustering': 'geographic_clustering.png',
+        'service_quality': 'service_quality.png',
+        'predictive_indicators': 'predictive_indicators.png'
     }
     
     existing_figures = {}
@@ -812,7 +821,162 @@ def generate_pdf_report(output_dir='.'):
         )
         story.append(Spacer(1, 0.15*inch))
     
+    # Enhanced Visualizations
+    if 'age_group_analysis' in figures:
+        story.append(PageBreak())
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.2.8 Age Group Analysis</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Analysis of enrolment and update patterns by age group reveals which demographics drive service stress "
+                "and enables age-specific policy interventions.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
+        add_image_with_caption(
+            story, figures['age_group_analysis'],
+            "Age group analysis showing enrolment and update patterns across different age demographics",
+            width=4.0*inch,
+            styles=styles
+        )
+        story.append(Spacer(1, 0.15*inch))
+    
+    if 'temporal_patterns' in figures:
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.2.9 Temporal Patterns (Day-of-Week and Monthly)</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Day-of-week and monthly patterns reveal operational scheduling insights and seasonal variations "
+                "in enrolment and update activity.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
+        add_image_with_caption(
+            story, figures['temporal_patterns'],
+            "Temporal patterns showing day-of-week and monthly trends in enrolment and stress ratios",
+            width=4.0*inch,
+            styles=styles
+        )
+        story.append(Spacer(1, 0.15*inch))
+    
+    if 'efficiency_metrics' in figures:
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.2.10 District Efficiency Metrics</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Efficiency metrics identify districts with optimal operations and those requiring capacity improvements.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
+        add_image_with_caption(
+            story, figures['efficiency_metrics'],
+            "District efficiency analysis showing enrolments per day, service throughput, and capacity categories",
+            width=4.0*inch,
+            styles=styles
+        )
+        story.append(Spacer(1, 0.15*inch))
+    
+    if 'update_type_breakdown' in figures:
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.2.11 Update Type Breakdown</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Breakdown between demographic and biometric updates helps identify whether stress is driven by "
+                "address/name changes or biometric quality issues at enrolment.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
+        add_image_with_caption(
+            story, figures['update_type_breakdown'],
+            "Analysis of demographic vs biometric update patterns across districts",
+            width=4.0*inch,
+            styles=styles
+        )
+        story.append(Spacer(1, 0.15*inch))
+    
+    if 'geographic_clustering' in figures:
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.2.12 Geographic Clustering Analysis</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Geographic clustering analysis identifies states with multiple high-stress districts, "
+                "enabling regional policy coordination.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
+        add_image_with_caption(
+            story, figures['geographic_clustering'],
+            "Geographic clustering showing state-level concentration of stress zones",
+            width=4.0*inch,
+            styles=styles
+        )
+        story.append(Spacer(1, 0.15*inch))
+    
+    if 'service_quality' in figures:
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.2.13 Service Quality Indicators</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Service quality indicators help identify districts with data quality issues and process inefficiencies.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
+        add_image_with_caption(
+            story, figures['service_quality'],
+            "Service quality distribution and biometric update rate analysis",
+            width=4.0*inch,
+            styles=styles
+        )
+        story.append(Spacer(1, 0.15*inch))
+    
+    if 'predictive_indicators' in figures:
+        story.append(KeepTogether([
+            Paragraph(
+                "<b>4.2.14 Predictive Indicators and Trend Analysis</b>",
+                styles['subsection']
+            ),
+            Spacer(1, 0.1*inch),
+            Paragraph(
+                "Predictive trend analysis identifies districts at risk of developing stress, enabling proactive "
+                "intervention before issues escalate.",
+                styles['body']
+            ),
+            Spacer(1, 0.15*inch)
+        ]))
+        add_image_with_caption(
+            story, figures['predictive_indicators'],
+            "Predictive analysis showing districts with worsening trends and at-risk districts",
+            width=4.0*inch,
+            styles=styles
+        )
+        story.append(Spacer(1, 0.15*inch))
+    
     # 4.3 Key Insights
+    story.append(PageBreak())
     story.append(Paragraph(
         "<b>4.3 Key Insights</b>",
         styles['subsection']
@@ -823,6 +987,12 @@ def generate_pdf_report(output_dir='.'):
     • Persistent Patterns: Stress is sustained over time, indicating systemic issues requiring long-term intervention.
     • Clear Prioritization: Risk assessment enables targeted resource allocation to districts needing immediate attention.
     • Capacity vs Quality: Analysis distinguishes between capacity constraints and quality issues, enabling targeted interventions.
+    • Age Group Patterns: Different age groups show varying enrolment and update patterns, enabling demographic-specific policies.
+    • Temporal Insights: Day-of-week and monthly patterns reveal operational scheduling opportunities and seasonal variations.
+    • Efficiency Metrics: District efficiency analysis identifies best practices and capacity improvement opportunities.
+    • Update Type Analysis: Breakdown between demographic and biometric updates helps target root causes of stress.
+    • Predictive Capability: Trend analysis enables proactive intervention in districts showing worsening patterns.
+    • Service Quality: Quality indicators help identify districts with data quality issues requiring process improvements.
     """
     
     story.append(Paragraph(insights_text, styles['body']))

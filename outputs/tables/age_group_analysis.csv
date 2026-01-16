@@ -1,0 +1,2 @@
+enrolment_by_age,dominant_enrolment_age,demographic_updates_by_age,dominant_demo_update_age,biometric_updates_by_age,dominant_bio_update_age,age_specific_stress_ratios,highest_stress_age_group
+"{'age_0_5': np.float64(3546965.0), 'age_5_17': np.float64(1720384.0), 'age_18_greater': np.float64(168353.0)}",age_0_5,"{'demo_age_5_17': np.float64(4863424.0), 'demo_age_17_': np.float64(44431763.0)}",demo_age_17_,"{'bio_age_5_17': np.float64(34226855.0), 'bio_age_17_': np.float64(35536240.0)}",bio_age_17_,{'5_17': np.float64(22.72183361389085)},5_17

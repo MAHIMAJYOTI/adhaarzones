@@ -19,6 +19,9 @@ from src.policy_mapping import run_policy_mapping_analysis
 # Advanced insights (winning-level analysis)
 from src.insights_generator import run_advanced_insights
 from src.advanced_visualizations import generate_all_advanced_visualizations
+# Enhanced insights (competition-winning analysis)
+from src.enhanced_insights import run_enhanced_insights
+from src.enhanced_visualizations import generate_all_enhanced_visualizations
 
 def main():
     print("--- STARTING PIPELINE ---")
@@ -157,6 +160,13 @@ def main():
     
     # Generate advanced visualizations
     generate_all_advanced_visualizations(insights_dict, output_base, merged_df=merged_df)
+    
+    # 8. ENHANCED INSIGHTS (Competition-Winning Analysis)
+    print("\n--- GENERATING ENHANCED INSIGHTS ---")
+    enhanced_insights = run_enhanced_insights(merged_df, output_dir=output_base)
+    
+    # Generate enhanced visualizations
+    generate_all_enhanced_visualizations(enhanced_insights, output_base)
     
     print("\n--- PIPELINE COMPLETE ---")
     print("\nAll analyses completed successfully!")

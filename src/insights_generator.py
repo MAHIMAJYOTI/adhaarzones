@@ -336,3 +336,5 @@ def run_advanced_insights(df, district_stats, persistence_df=None, trend_df=None
 
 
 
+
+
