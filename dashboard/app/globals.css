@@ -206,4 +206,78 @@
   animation: shimmer 3s infinite;
 }
 
+/* Prevent overlapping and ensure proper spacing */
+.container {
+  max-width: 100%;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+@media (min-width: 640px) {
+  .container {
+    max-width: 640px;
+  }
+}
+
+@media (min-width: 768px) {
+  .container {
+    max-width: 768px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container {
+    max-width: 1024px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .container {
+    max-width: 1280px;
+  }
+}
+
+/* Ensure charts don't overlap */
+.recharts-wrapper {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.recharts-surface {
+  overflow: visible;
+}
+
+/* Fix for ResponsiveContainer */
+[style*="width: 100%"] {
+  position: relative;
+}
+
+/* Ensure proper spacing between cards */
+.space-y-4 > * + * {
+  margin-top: 1rem;
+}
+
+.space-y-6 > * + * {
+  margin-top: 1.5rem;
+}
+
+/* Prevent text overflow */
+.text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Fix for table scrolling */
+.overflow-auto {
+  overflow-x: auto;
+  overflow-y: auto;
+}
+
+/* Ensure proper z-index layering */
+.sticky {
+  position: sticky;
+  z-index: 10;
+}
+
 
