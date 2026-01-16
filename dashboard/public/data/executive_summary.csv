@@ -1,0 +1,2 @@
+total_districts_analyzed,total_states,total_records,date_range,high_stress_districts,moderate_stress_districts,low_stress_districts,avg_stress_ratio,median_stress_ratio,top_stressed_district,top_stressed_state,persistent_stress_districts,worsening_districts,improving_districts
+1002,60,98501,2025-03-01 00:00:00 to 2025-12-31 00:00:00,0,0,1095,27.074165182354424,22.032258064516128,KHAIRTHAL-TIJARA,DAMAN & DIU,0,9,895

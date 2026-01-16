@@ -1,0 +1,5 @@
+insight_type,count,description,action
+Anomaly: Zero Enrolments with Updates,32010,Districts with no new enrolments but active updates. May indicate data quality issues or migration patterns.,Investigate data quality and demographic patterns in these districts
+Anomaly: Extreme Stress Ratios,985,Districts with stress ratios above 99th percentile (15147.00). These are statistical outliers requiring immediate attention.,Priority investigation and resource deployment
+Pattern: Demographic-Only Updates,4124,"Districts with only demographic updates, no biometric updates. May indicate address/name change patterns.",Review demographic update processes and data entry quality
+Pattern: Biometric-Only Updates,1178,"Districts with only biometric updates, no demographic updates. May indicate biometric quality issues at enrolment.",Audit biometric capture quality at enrolment centers
