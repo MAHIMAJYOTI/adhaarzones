@@ -1149,6 +1149,9 @@ export default function Dashboard() {
                     <CardTitle className="text-white">District Risk Assessment</CardTitle>
                     <CardDescription className="text-muted-foreground">
                       Multi-factor risk scores combining stress, persistence, and trends ({filteredRiskData.length} shown)
+                      <span className="block mt-1 text-xs text-muted-foreground/80">
+                        Risk scores are composite analytical indices used for prioritization, not categorical risk designations.
+                      </span>
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -1178,7 +1181,7 @@ export default function Dashboard() {
                                       r.risk_level === 'Medium Risk' ? 'bg-yellow-500/20 text-yellow-300' :
                                       'bg-green-500/20 text-green-300'
                                     }`}>
-                                      {r.risk_level}
+                                      {r.risk_level === 'Medium Risk' ? 'Elevated Composite Risk Score' : r.risk_level}
                                     </span>
                                   </td>
                                 </tr>
@@ -1202,8 +1205,8 @@ export default function Dashboard() {
               >
                 <Card className="glass hover-glow border-white/20">
                   <CardHeader>
-                    <CardTitle className="text-white">Top Efficient Districts</CardTitle>
-                    <CardDescription className="text-muted-foreground">Districts with highest efficiency scores</CardDescription>
+                    <CardTitle className="text-white">Districts with Higher Efficiency Scores</CardTitle>
+                    <CardDescription className="text-muted-foreground">Relative comparison based on operational efficiency metrics.</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div style={{ width: '100%', height: '300px' }}>
@@ -1242,8 +1245,13 @@ export default function Dashboard() {
 
                 <Card className="glass hover-glow border-white/20">
                   <CardHeader>
-                    <CardTitle className="text-white">Capacity Distribution</CardTitle>
-                    <CardDescription className="text-muted-foreground">Districts by capacity category</CardDescription>
+                    <CardTitle className="text-white">Efficiency-Derived Capacity Bands (Relative)</CardTitle>
+                    <CardDescription className="text-muted-foreground">
+                      Districts by capacity category
+                      <span className="block mt-1 text-xs text-muted-foreground/80">
+                        Capacity bands are derived from efficiency score ranges for visualization purposes and do not represent official UIDAI capacity classifications.
+                      </span>
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div style={{ width: '100%', height: '300px' }}>
@@ -1310,7 +1318,12 @@ export default function Dashboard() {
                 <Card className="glass hover-glow border-white/20">
                   <CardHeader>
                     <CardTitle className="text-white">Service Quality Indicators</CardTitle>
-                    <CardDescription className="text-muted-foreground">Quality distribution across districts</CardDescription>
+                    <CardDescription className="text-muted-foreground">
+                      Distribution of relative service quality indicator scores across districts.
+                      <span className="block mt-1 text-xs text-muted-foreground/80">
+                        These indicators represent relative analytical signals, not formal service quality ratings.
+                      </span>
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div style={{ width: '100%', height: '300px' }}>
@@ -1321,11 +1334,21 @@ export default function Dashboard() {
                             const cat = d.quality_category || 'Unknown'
                             qualityCounts[cat] = (qualityCounts[cat] || 0) + 1
                           })
-                          return Object.entries(qualityCounts).map(([name, value]) => ({
-                            name,
-                            value,
-                            color: name === 'Excellent' ? '#10b981' : name === 'Good' ? '#4facfe' : name === 'Fair' ? '#f59e0b' : '#ef4444'
-                          }))
+                          return Object.entries(qualityCounts).map(([name, value]) => {
+                            // Map normative labels to analytical language
+                            let displayName = name
+                            if (name === 'Excellent') displayName = 'Higher Quality Indicator Scores'
+                            else if (name === 'Good') displayName = 'Moderate Quality Indicator Scores'
+                            else if (name === 'Fair') displayName = 'Moderate Quality Indicator Scores'
+                            else if (name === 'Needs Improvement') displayName = 'Lower Quality Indicator Scores'
+                            else if (name === 'Unknown') displayName = 'Insufficient Quality Signal'
+                            
+                            return {
+                              name: displayName,
+                              value,
+                              color: name === 'Excellent' ? '#10b981' : name === 'Good' ? '#4facfe' : name === 'Fair' ? '#f59e0b' : '#ef4444'
+                            }
+                          })
                         })()} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
                           <XAxis
@@ -1950,6 +1973,7 @@ export default function Dashboard() {
                           <tbody>
                             {policyRecommendations
                               .sort((a, b) => {
+                                // Sort by original priority values (High=3, Medium=2, Low=1) for ordering
                                 const priorityOrder: any = { 'High': 3, 'Medium': 2, 'Low': 1 }
                                 return (priorityOrder[b.priority] || 0) - (priorityOrder[a.priority] || 0)
                               })
@@ -1958,14 +1982,16 @@ export default function Dashboard() {
                                 <tr key={idx} className="border-b border-white/10 hover:bg-white/5">
                                   <td className="px-4 py-3 text-sm text-white/90">{rec.state}</td>
                                   <td className="px-4 py-3 text-sm text-white">{rec.district}</td>
-                                  <td className="px-4 py-3 text-sm text-white/80">{rec.recommended_action}</td>
+                                  <td className="px-4 py-3 text-sm text-white/80">
+                                    {rec.recommended_action?.replace(/Urgent attention/gi, 'Enhanced monitoring (trend-based early warning)') || rec.recommended_action}
+                                  </td>
                                   <td className="px-4 py-3 text-sm">
                                     <span className={`px-2 py-1 rounded-full text-xs ${
                                       rec.priority === 'High' ? 'bg-red-500/20 text-red-300' :
                                       rec.priority === 'Medium' ? 'bg-yellow-500/20 text-yellow-300' :
                                       'bg-green-500/20 text-green-300'
                                     }`}>
-                                      {rec.priority}
+                                      {rec.priority === 'High' ? 'Monitoring Priority' : rec.priority === 'Low' ? 'Routine Monitoring' : rec.priority}
                                     </span>
                                   </td>
                                   <td className="px-4 py-3 text-sm text-white/70">{rec.timeline}</td>
@@ -1974,6 +2000,11 @@ export default function Dashboard() {
                           </tbody>
                         </table>
                       </div>
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-white/10">
+                      <p className="text-xs text-muted-foreground/80 italic">
+                        Policy recommendations are derived from predictive trend analysis and stress persistence indicators. These do not indicate current high-stress classification under Z-score methodology.
+                      </p>
                     </div>
                   </CardContent>
                 </Card>
