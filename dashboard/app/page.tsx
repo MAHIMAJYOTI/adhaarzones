@@ -28,7 +28,7 @@ import {
   Area,
   ComposedChart
 } from 'recharts'
-import { formatNumber } from '../lib/utils'
+import { formatNumber } from './utils'
 
 interface DistrictData {
   state: string

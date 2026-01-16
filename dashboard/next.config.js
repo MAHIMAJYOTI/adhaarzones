@@ -4,7 +4,6 @@ const path = require('path')
 const nextConfig = {
   reactStrictMode: true,
   webpack: (config) => {
-    // Resolve path aliases - __dirname is already the dashboard directory when root is /dashboard
     const rootPath = path.resolve(__dirname)
     
     // Ensure resolve and alias objects exist
@@ -13,6 +12,13 @@ const nextConfig = {
       ...config.resolve.alias,
       '@': rootPath,
     }
+    
+    // Add lib directory to module resolution
+    config.resolve.modules = [
+      ...(config.resolve.modules || []),
+      rootPath,
+      path.join(rootPath, 'lib'),
+    ]
     
     return config
   },
