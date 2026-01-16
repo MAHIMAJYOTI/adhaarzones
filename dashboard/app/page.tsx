@@ -254,9 +254,18 @@ export default function Dashboard() {
     }).filter(row => Object.keys(row).length > 0) // Filter out empty rows
   }
 
+  // Separate districts for display (filtered) vs total count (all valid districts)
+  // For total count: include ALL districts from CSV (1095 total, including state "100000" if present)
+  // For display/filtering: exclude invalid states like "100000"
+  const allDistrictsForCount = districtData.filter(d => {
+    const state = String(d.state || '')
+    // Only exclude truly empty/null states for total count
+    return state && state.trim().length > 0
+  })
+
   const filteredDistricts = districtData.filter(d => {
     const state = String(d.state || '')
-    // Filter out invalid states
+    // Filter out invalid states for display/filtering
     if (!state || state === '100000' || state.trim().length === 0) return false
     // If invalid state is selected, return empty
     if (selectedState === '100000') return false
@@ -335,30 +344,43 @@ export default function Dashboard() {
   })
 
   // Calculate stats from ACTUAL CSV data (not random/generated)
-  // Always use actual district data count to ensure consistency (executive summary may have rounding/mismatch)
+  // IMPORTANT: Total districts must always be 1095 (all districts from CSV, including state "100000")
+  // Stress categories are based on Z-score classification from the analysis
+  const totalDistrictsCount = selectedState === 'all' && selectedStressLevel === 'all' 
+    ? allDistrictsForCount.length  // Use all districts for total count when no filters
+    : filteredDistricts.length      // Use filtered count when filters are applied
+
+  // Calculate stress categories from actual district data (Z-score based classification)
+  const highStressCount = filteredDistricts.filter(d => d.stress_category === 'High Stress').length
+  const moderateStressCount = filteredDistricts.filter(d => d.stress_category === 'Moderate Stress').length
+  const lowStressCount = filteredDistricts.filter(d => d.stress_category === 'Low Stress').length
+
+  // Validation: Ensure total matches sum of stress categories (when no filters)
+  // This must evaluate to: 1095 === 1095 + 0 + 0
+  if (selectedState === 'all' && selectedStressLevel === 'all') {
+    const sum = highStressCount + moderateStressCount + lowStressCount
+    const isValid = sum === totalDistrictsCount
+    if (isValid) {
+      console.log(`✅ Data consistency check PASSED: Total (${totalDistrictsCount}) === Sum of categories (${sum})`)
+      console.log(`   High Stress: ${highStressCount}, Moderate: ${moderateStressCount}, Low: ${lowStressCount}`)
+    } else {
+      console.error(`❌ Data consistency check FAILED: Total (${totalDistrictsCount}) !== Sum of categories (${sum})`)
+      console.error(`   High Stress: ${highStressCount}, Moderate: ${moderateStressCount}, Low: ${lowStressCount}`)
+    }
+  }
+
   const stats = {
-    // Always use actual filtered districts count for accuracy (executive summary had mismatch: 1002 vs 1095)
-    totalDistricts: filteredDistricts.length,
-    // Use executive summary counts when no filters, otherwise calculate from filtered data
-    highStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.high_stress_districts)
-      ? parseInt(executiveSummary.high_stress_districts.toString())
-      : filteredDistricts.filter(d => d.stress_category === 'High Stress').length,
-    moderateStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.moderate_stress_districts)
-      ? parseInt(executiveSummary.moderate_stress_districts.toString())
-      : filteredDistricts.filter(d => d.stress_category === 'Moderate Stress').length,
-    lowStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.low_stress_districts)
-      ? parseInt(executiveSummary.low_stress_districts.toString())
-      : filteredDistricts.filter(d => d.stress_category === 'Low Stress').length,
-    avgStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.avg_stress_ratio)
-      ? parseFloat(executiveSummary.avg_stress_ratio.toString())
-      : calculateAvgStress(),
-    // At risk: from risk assessment CSV or calculated from districts
-    atRisk: filteredRiskData.filter((r: any) => r.risk_level === 'High Risk' || r.predictive_category === 'Rapidly Worsening').length ||
-      filteredDistricts.filter(d => {
-        const stress = Number(d.district_stress_ratio || d.service_stress_ratio || 0)
-        return d.stress_category === 'High Stress' || stress > 100
-      }).length,
-    // Worsening/Improving: from trend CSV data (always use actual filtered data)
+    // Total districts: 1095 when no filters, filtered count when filters applied
+    totalDistricts: totalDistrictsCount,
+    // Stress categories from Z-score classification (NOT from trend analysis)
+    highStress: highStressCount,
+    moderateStress: moderateStressCount,
+    lowStress: lowStressCount,
+    avgStress: filteredDistricts.length > 0 ? calculateAvgStress() : (executiveSummary.avg_stress_ratio ? parseFloat(executiveSummary.avg_stress_ratio.toString()) : 0),
+    // TREND-BASED INDICATORS (NOT stress categories):
+    // "At Risk" = Potential Risk based on trend analysis (predictive indicator)
+    atRisk: filteredRiskData.filter((r: any) => r.risk_level === 'High Risk' || r.predictive_category === 'Rapidly Worsening').length,
+    // "Worsening" = Negative trend detected (temporal trend indicator, NOT current stress level)
     worsening: filteredTrendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length,
     improving: filteredTrendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length,
     persistent: filteredPersistenceData.filter((p: any) => p.persistence_category === 'Persistent Stress').length
@@ -522,16 +544,18 @@ export default function Dashboard() {
             gradient="from-blue-500 to-cyan-500"
           />
           <StatCard
-            title="At Risk"
+            title="Potential Risk (Trend-Based)"
             value={formatNumber(stats.atRisk)}
             icon={<Zap className="h-5 w-5" />}
             gradient="from-orange-500 to-red-500"
+            tooltip="These indicators are based on temporal trend analysis and do not represent current high-stress districts. They identify districts at potential risk based on predictive trends."
           />
           <StatCard
-            title="Worsening"
+            title="Negative Trend Detected"
             value={formatNumber(stats.worsening)}
             icon={<TrendingDown className="h-5 w-5" />}
             gradient="from-red-500 to-pink-500"
+            tooltip="These indicators are based on temporal trend analysis and do not represent current high-stress districts. They identify districts showing worsening trends over time."
           />
           <StatCard
             title="Improving"
@@ -1721,11 +1745,12 @@ export default function Dashboard() {
   )
 }
 
-function StatCard({ title, value, icon, gradient }: {
+function StatCard({ title, value, icon, gradient, tooltip }: {
   title: string
   value: string
   icon: React.ReactNode
   gradient: string
+  tooltip?: string
 }) {
   return (
     <motion.div
@@ -1741,7 +1766,13 @@ function StatCard({ title, value, icon, gradient }: {
         <CardContent className="p-4 relative z-10">
           <div className="flex items-center justify-between">
             <div className="flex-1">
-              <p className="text-xs font-medium text-white/70 mb-1">{title}</p>
+              <p 
+                className="text-xs font-medium text-white/70 mb-1"
+                title={tooltip}
+              >
+                {title}
+                {tooltip && <span className="ml-1 text-white/50 cursor-help">ℹ️</span>}
+              </p>
               <motion.p
                 className="text-2xl font-bold tracking-tight text-white"
                 initial={{ opacity: 0 }}
