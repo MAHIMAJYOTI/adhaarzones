@@ -1352,23 +1352,31 @@ export default function Dashboard() {
                         })
                         .slice(0, 15)
                         .map((t, idx) => {
-                          // Use ACTUAL pct_change from CSV - handle string "inf" values
+                          // Use ACTUAL pct_change from CSV - handle string "inf" values professionally
                           const pctChangeRaw = t.pct_change || t.stress_change_pct || '0'
                           const pctChangeStr = String(pctChangeRaw).trim()
-                          let pctChange = 0
+                          const earlyMean = Number(t.early_period_mean_stress || 0)
+                          const lateMean = Number(t.late_period_mean_stress || 0)
+                          const stressDelta = Number(t.stress_delta || 0)
                           
-                          if (pctChangeStr.toLowerCase() === 'inf' || pctChangeStr.toLowerCase() === 'infinity' || pctChangeStr === 'Inf') {
-                            pctChange = 999999 // Display as infinity symbol
+                          // Check if this is a "new stress" case (early = 0, late > 0)
+                          const isNewStress = earlyMean === 0 && lateMean > 0
+                          
+                          let displayValue = ''
+                          if (pctChangeStr.toLowerCase() === 'inf' || pctChangeStr.toLowerCase() === 'infinity' || pctChangeStr === 'Inf' || isNewStress) {
+                            // Show absolute change for new stress zones (more professional than ∞)
+                            displayValue = `+${stressDelta.toFixed(2)} (New Stress)`
                           } else {
                             const parsed = parseFloat(pctChangeStr)
-                            pctChange = isNaN(parsed) ? 0 : parsed
+                            const pctChange = isNaN(parsed) ? 0 : parsed
+                            displayValue = (pctChange > 0 ? '+' : '') + pctChange.toFixed(1) + '%'
                           }
                           
                           return (
                             <div key={idx} className="flex justify-between items-center p-2 rounded-lg bg-red-500/10 border border-red-500/20">
                               <span className="text-sm text-white">{t.district}, {t.state}</span>
-                              <span className="text-sm text-red-300 font-semibold">
-                                {pctChange >= 999999 ? '∞' : (pctChange > 0 ? '+' : '') + pctChange.toFixed(1) + '%'}
+                              <span className="text-sm text-red-300 font-semibold" title={isNewStress ? "District developed new stress (was 0, now has stress)" : ""}>
+                                {displayValue}
                               </span>
                             </div>
                           )
