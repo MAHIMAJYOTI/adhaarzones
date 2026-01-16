@@ -241,18 +241,6 @@ export default function Dashboard() {
     return stateMatch && stressMatch
   })
 
-  // Calculate stats from actual data
-  const calculateAvgStress = () => {
-    if (executiveSummary.avg_stress_ratio) {
-      const val = parseFloat(executiveSummary.avg_stress_ratio.toString())
-      return isNaN(val) ? 0 : val
-    }
-    if (districtData.length > 0) {
-      const sum = districtData.reduce((sum, d) => sum + (Number(d.district_stress_ratio) || 0), 0)
-      return sum / districtData.length
-    }
-    return 0
-  }
 
   // Debug: Log data when it changes
   useEffect(() => {
@@ -267,20 +255,72 @@ export default function Dashboard() {
     }
   }, [districtData, stateData])
 
+  // Calculate stats from filtered data
+  const calculateAvgStress = () => {
+    if (filteredDistricts.length === 0) return 0
+    const sum = filteredDistricts.reduce((sum, d) => sum + (Number(d.district_stress_ratio || d.service_stress_ratio || 0) || 0), 0)
+    return sum / filteredDistricts.length
+  }
+
+  // Filter risk data based on selected filters
+  const filteredRiskData = riskData.filter((r: any) => {
+    if (selectedState !== 'all' && String(r.state || '') !== selectedState) return false
+    if (selectedStressLevel !== 'all') {
+      const district = districtData.find(d => d.district === r.district && d.state === r.state)
+      if (!district) return false
+      const match = 
+        (selectedStressLevel === 'high' && district.stress_category === 'High Stress') ||
+        (selectedStressLevel === 'moderate' && district.stress_category === 'Moderate Stress') ||
+        (selectedStressLevel === 'low' && district.stress_category === 'Low Stress')
+      if (!match) return false
+    }
+    return true
+  })
+
+  // Filter trend data based on selected filters
+  const filteredTrendData = trendData.filter((t: any) => {
+    if (selectedState !== 'all' && String(t.state || '') !== selectedState) return false
+    if (selectedStressLevel !== 'all') {
+      const district = districtData.find(d => d.district === t.district && d.state === t.state)
+      if (!district) return false
+      const match = 
+        (selectedStressLevel === 'high' && district.stress_category === 'High Stress') ||
+        (selectedStressLevel === 'moderate' && district.stress_category === 'Moderate Stress') ||
+        (selectedStressLevel === 'low' && district.stress_category === 'Low Stress')
+      if (!match) return false
+    }
+    return true
+  })
+
+  // Filter persistence data based on selected filters
+  const filteredPersistenceData = persistenceData.filter((p: any) => {
+    if (selectedState !== 'all' && String(p.state || '') !== selectedState) return false
+    if (selectedStressLevel !== 'all') {
+      const district = districtData.find(d => d.district === p.district && d.state === p.state)
+      if (!district) return false
+      const match = 
+        (selectedStressLevel === 'high' && district.stress_category === 'High Stress') ||
+        (selectedStressLevel === 'moderate' && district.stress_category === 'Moderate Stress') ||
+        (selectedStressLevel === 'low' && district.stress_category === 'Low Stress')
+      if (!match) return false
+    }
+    return true
+  })
+
   const stats = {
-    totalDistricts: parseInt(executiveSummary.total_districts_analyzed?.toString() || '0') || districtData.length,
-    highStress: parseInt(executiveSummary.high_stress_districts?.toString() || '0') || districtData.filter(d => d.stress_category === 'High Stress').length,
-    moderateStress: parseInt(executiveSummary.moderate_stress_districts?.toString() || '0') || districtData.filter(d => d.stress_category === 'Moderate Stress').length,
-    lowStress: parseInt(executiveSummary.low_stress_districts?.toString() || '0') || districtData.filter(d => d.stress_category === 'Low Stress').length,
+    totalDistricts: filteredDistricts.length,
+    highStress: filteredDistricts.filter(d => d.stress_category === 'High Stress').length,
+    moderateStress: filteredDistricts.filter(d => d.stress_category === 'Moderate Stress').length,
+    lowStress: filteredDistricts.filter(d => d.stress_category === 'Low Stress').length,
     avgStress: calculateAvgStress(),
-    atRisk: riskData.filter((r: any) => r.risk_level === 'High Risk' || r.predictive_category === 'Rapidly Worsening').length ||
-      districtData.filter(d => {
+    atRisk: filteredRiskData.filter((r: any) => r.risk_level === 'High Risk' || r.predictive_category === 'Rapidly Worsening').length ||
+      filteredDistricts.filter(d => {
         const stress = Number(d.district_stress_ratio || d.service_stress_ratio || 0)
         return d.stress_category === 'High Stress' || stress > 100
       }).length,
-    worsening: trendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length,
-    improving: trendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length,
-    persistent: persistenceData.filter((p: any) => p.persistence_category === 'Persistent Stress').length
+    worsening: filteredTrendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length,
+    improving: filteredTrendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length,
+    persistent: filteredPersistenceData.filter((p: any) => p.persistence_category === 'Persistent Stress').length
   }
 
   const topDistricts = [...filteredDistricts]
@@ -301,21 +341,43 @@ export default function Dashboard() {
     { name: 'High', value: stats.highStress, color: '#ef4444' }
   ]
 
-  const stateComparison = stateData
-    .filter(s => {
-      const state = String(s.state || '')
-      return state && state !== '100000' && state.trim().length > 0
-    })
-    .map(s => {
-      const stress = parseFloat(String(s.state_stress_ratio || s.avg_stress || s.avg_stress_ratio || '0')) || 0
-      return {
-        state: String(s.state || '').substring(0, 20),
-        stress: stress
+  // Calculate state comparison from filtered districts
+  const stateComparison = (() => {
+    if (selectedState !== 'all') {
+      // If a specific state is selected, show only that state
+      const stateDistricts = filteredDistricts.filter(d => String(d.state || '') === selectedState)
+      if (stateDistricts.length === 0) return []
+      const avgStress = stateDistricts.reduce((sum, d) => {
+        return sum + (Number(d.district_stress_ratio || d.service_stress_ratio || 0) || 0)
+      }, 0) / stateDistricts.length
+      return [{
+        state: selectedState.substring(0, 20),
+        stress: avgStress
+      }]
+    }
+    
+    // Otherwise, aggregate by state from filtered districts
+    const stateMap = new Map<string, { count: number; totalStress: number }>()
+    filteredDistricts.forEach(d => {
+      const state = String(d.state || '')
+      if (!state || state === '100000') return
+      if (!stateMap.has(state)) {
+        stateMap.set(state, { count: 0, totalStress: 0 })
       }
+      const stateInfo = stateMap.get(state)!
+      stateInfo.count++
+      stateInfo.totalStress += Number(d.district_stress_ratio || d.service_stress_ratio || 0) || 0
     })
-    .filter(s => s.stress > 0) // Only show states with actual stress data
-    .sort((a, b) => b.stress - a.stress)
-    .slice(0, 15)
+    
+    return Array.from(stateMap.entries())
+      .map(([state, info]) => ({
+        state: state.substring(0, 20),
+        stress: info.totalStress / info.count
+      }))
+      .filter(s => s.stress > 0)
+      .sort((a, b) => b.stress - a.stress)
+      .slice(0, 15)
+  })()
 
   const states = Array.from(new Set(districtData.map(d => String(d.state || '')).filter(Boolean))).sort()
 
@@ -534,21 +596,39 @@ export default function Dashboard() {
                       <ResponsiveContainer>
                         <PieChart>
                           <Pie
-                            data={stressDistribution}
+                            data={stressDistribution.filter(s => s.value > 0)}
                             cx="50%"
-                            cy="50%"
+                            cy="45%"
                             labelLine={false}
-                            label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                            outerRadius={100}
+                            label={({ name, percent, value }) => {
+                              // Only show label if value is significant (> 1%)
+                              if (percent < 0.01) return ''
+                              // Use shorter labels to prevent overlap
+                              const shortName = name.length > 8 ? name.substring(0, 8) : name
+                              return `${shortName}\n${(percent * 100).toFixed(0)}%`
+                            }}
+                            outerRadius={80}
+                            innerRadius={20}
                             fill="#8884d8"
                             dataKey="value"
                             animationBegin={0}
                             animationDuration={1000}
                           >
-                            {stressDistribution.map((entry, index) => (
+                            {stressDistribution.filter(s => s.value > 0).map((entry, index) => (
                               <Cell key={`cell-${index}`} fill={entry.color} stroke="#1a1a2e" strokeWidth={2} />
                             ))}
                           </Pie>
+                          <Legend
+                            verticalAlign="bottom"
+                            height={36}
+                            formatter={(value, entry) => (
+                              <span style={{ color: '#fff', fontSize: '12px' }}>
+                                {value}: {stressDistribution.find(s => s.name === value)?.value || 0}
+                              </span>
+                            )}
+                            iconType="circle"
+                            wrapperStyle={{ fontSize: '12px', color: '#fff' }}
+                          />
                           <Tooltip
                             contentStyle={{
                               backgroundColor: 'rgba(30, 30, 46, 0.95)',
@@ -585,6 +665,12 @@ export default function Dashboard() {
                               stress: stress
                             }
                           }).filter(d => d.stress > 0)} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
+                          <defs>
+                            <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#667eea" stopOpacity={1} />
+                              <stop offset="100%" stopColor="#764ba2" stopOpacity={1} />
+                            </linearGradient>
+                          </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
                           <XAxis
                             dataKey="name"
@@ -612,14 +698,9 @@ export default function Dashboard() {
                             radius={[8, 8, 0, 0]}
                             animationBegin={0}
                             animationDuration={1000}
-                          >
-                            <defs>
-                              <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#667eea" stopOpacity={1} />
-                                <stop offset="100%" stopColor="#764ba2" stopOpacity={1} />
-                              </linearGradient>
-                            </defs>
-                          </Bar>
+                            isAnimationActive={true}
+                            style={{ opacity: 1 }}
+                          />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -648,44 +729,45 @@ export default function Dashboard() {
                     <div style={{ width: '100%', height: '400px' }}>
                       <ResponsiveContainer>
                         <BarChart data={stateComparison} layout="vertical" margin={{ top: 20, right: 30, left: 150, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
-                        <XAxis
-                          type="number"
-                          stroke="rgba(255, 255, 255, 0.7)"
-                          tick={{ fill: 'rgba(255, 255, 255, 0.7)' }}
-                        />
-                        <YAxis
-                          dataKey="state"
-                          type="category"
-                          width={140}
-                          stroke="rgba(255, 255, 255, 0.7)"
-                          tick={{ fill: 'rgba(255, 255, 255, 0.7)', fontSize: 11 }}
-                        />
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: 'rgba(30, 30, 46, 0.95)',
-                            border: '1px solid rgba(255, 255, 255, 0.2)',
-                            borderRadius: '8px',
-                            color: '#fff'
-                          }}
-                        />
-                        <Bar
-                          dataKey="stress"
-                          fill="url(#stateGradient)"
-                          radius={[0, 8, 8, 0]}
-                          animationBegin={0}
-                          animationDuration={1000}
-                        >
                           <defs>
                             <linearGradient id="stateGradient" x1="0" y1="0" x2="1" y2="0">
                               <stop offset="0%" stopColor="#764ba2" stopOpacity={1} />
                               <stop offset="100%" stopColor="#667eea" stopOpacity={1} />
                             </linearGradient>
                           </defs>
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
+                          <XAxis
+                            type="number"
+                            stroke="rgba(255, 255, 255, 0.7)"
+                            tick={{ fill: 'rgba(255, 255, 255, 0.7)' }}
+                          />
+                          <YAxis
+                            dataKey="state"
+                            type="category"
+                            width={140}
+                            stroke="rgba(255, 255, 255, 0.7)"
+                            tick={{ fill: 'rgba(255, 255, 255, 0.7)', fontSize: 11 }}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: 'rgba(30, 30, 46, 0.95)',
+                              border: '1px solid rgba(255, 255, 255, 0.2)',
+                              borderRadius: '8px',
+                              color: '#fff'
+                            }}
+                          />
+                          <Bar
+                            dataKey="stress"
+                            fill="url(#stateGradient)"
+                            radius={[0, 8, 8, 0]}
+                            animationBegin={0}
+                            animationDuration={1000}
+                            isAnimationActive={true}
+                            style={{ opacity: 1 }}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
                   ) : (
                     <div className="flex items-center justify-center h-[400px] text-white/60">
                       <p>No state comparison data available</p>
@@ -696,71 +778,89 @@ export default function Dashboard() {
             </motion.div>
 
             {/* Best vs Worst */}
-            {(bestDistricts.length > 0 || worstDistricts.length > 0) && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.7 }}
-                className="grid gap-4 md:grid-cols-2"
-              >
-                {bestDistricts.length > 0 && (
-                  <Card className="glass hover-glow border-white/20">
-                    <CardHeader>
-                      <CardTitle className="text-white flex items-center gap-2">
-                        <Award className="h-5 w-5 text-green-400" />
-                        Best Performing Districts
-                      </CardTitle>
-                      <CardDescription className="text-muted-foreground">Districts with low stress and high enrolment</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                        {bestDistricts.slice(0, 10).map((d, idx) => (
-                          <motion.div
-                            key={idx}
-                            initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.8 + idx * 0.05 }}
-                            className="flex justify-between items-center p-3 rounded-lg bg-green-500/10 border border-green-500/20 hover:bg-green-500/20 transition-colors"
-                          >
-                            <span className="text-sm font-medium text-white">{d.district}, {d.state}</span>
-                            <span className="text-sm text-green-300 font-semibold">Low Stress</span>
-                          </motion.div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-                {worstDistricts.length > 0 && (
-                  <Card className="glass hover-glow border-white/20">
-                    <CardHeader>
-                      <CardTitle className="text-white flex items-center gap-2">
-                        <AlertCircle className="h-5 w-5 text-red-400" />
-                        Worst Performing Districts
-                      </CardTitle>
-                      <CardDescription className="text-muted-foreground">Districts with highest stress ratios</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                        {worstDistricts.slice(0, 10).map((d, idx) => (
-                          <motion.div
-                            key={idx}
-                            initial={{ opacity: 0, x: 10 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.8 + idx * 0.05 }}
-                            className="flex justify-between items-center p-3 rounded-lg bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 transition-colors"
-                          >
-                            <span className="text-sm font-medium text-white">{d.district}, {d.state}</span>
-                            <span className="text-sm text-red-300 font-semibold">
-                              {Number(d.service_stress_ratio || d.district_stress_ratio || '0').toFixed(1)}
-                            </span>
-                          </motion.div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-              </motion.div>
-            )}
+            {(() => {
+              // Filter best/worst districts based on selected filters
+              const filteredBest = bestDistricts.filter(d => {
+                const state = String(d.state || '')
+                const stateMatch = selectedState === 'all' || state === selectedState
+                return stateMatch
+              })
+              const filteredWorst = worstDistricts.filter(d => {
+                const state = String(d.state || '')
+                const stateMatch = selectedState === 'all' || state === selectedState
+                return stateMatch
+              })
+              
+              return (filteredBest.length > 0 || filteredWorst.length > 0) && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.7 }}
+                  className="grid gap-4 md:grid-cols-2"
+                >
+                  {filteredBest.length > 0 && (
+                    <Card className="glass hover-glow border-white/20">
+                      <CardHeader>
+                        <CardTitle className="text-white flex items-center gap-2">
+                          <Award className="h-5 w-5 text-green-400" />
+                          Best Performing Districts
+                        </CardTitle>
+                        <CardDescription className="text-muted-foreground">
+                          Districts with low stress and high enrolment ({filteredBest.length} shown)
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                          {filteredBest.slice(0, 10).map((d, idx) => (
+                            <motion.div
+                              key={idx}
+                              initial={{ opacity: 0, x: -10 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: 0.8 + idx * 0.05 }}
+                              className="flex justify-between items-center p-3 rounded-lg bg-green-500/10 border border-green-500/20 hover:bg-green-500/20 transition-colors"
+                            >
+                              <span className="text-sm font-medium text-white">{d.district}, {d.state}</span>
+                              <span className="text-sm text-green-300 font-semibold">Low Stress</span>
+                            </motion.div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                  {filteredWorst.length > 0 && (
+                    <Card className="glass hover-glow border-white/20">
+                      <CardHeader>
+                        <CardTitle className="text-white flex items-center gap-2">
+                          <AlertCircle className="h-5 w-5 text-red-400" />
+                          Worst Performing Districts
+                        </CardTitle>
+                        <CardDescription className="text-muted-foreground">
+                          Districts with highest stress ratios ({filteredWorst.length} shown)
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                          {filteredWorst.slice(0, 10).map((d, idx) => (
+                            <motion.div
+                              key={idx}
+                              initial={{ opacity: 0, x: 10 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: 0.8 + idx * 0.05 }}
+                              className="flex justify-between items-center p-3 rounded-lg bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 transition-colors"
+                            >
+                              <span className="text-sm font-medium text-white">{d.district}, {d.state}</span>
+                              <span className="text-sm text-red-300 font-semibold">
+                                {Number(d.service_stress_ratio || d.district_stress_ratio || '0').toFixed(1)}
+                              </span>
+                            </motion.div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </motion.div>
+              )
+            })()}
           </TabsContent>
 
           <TabsContent value="districts" className="space-y-4">
@@ -823,7 +923,7 @@ export default function Dashboard() {
 
           <TabsContent value="analysis" className="space-y-4">
             {/* Risk Assessment */}
-            {riskData.length > 0 && (
+            {filteredRiskData.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -832,7 +932,9 @@ export default function Dashboard() {
                 <Card className="glass hover-glow border-white/20">
                   <CardHeader>
                     <CardTitle className="text-white">District Risk Assessment</CardTitle>
-                    <CardDescription className="text-muted-foreground">Multi-factor risk scores combining stress, persistence, and trends</CardDescription>
+                    <CardDescription className="text-muted-foreground">
+                      Multi-factor risk scores combining stress, persistence, and trends ({filteredRiskData.length} shown)
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="rounded-md border border-white/20 overflow-hidden">
@@ -847,7 +949,7 @@ export default function Dashboard() {
                             </tr>
                           </thead>
                           <tbody>
-                            {riskData
+                            {filteredRiskData
                               .sort((a, b) => Number(b.risk_score || 0) - Number(a.risk_score || 0))
                               .slice(0, 30)
                               .map((r, idx) => (
@@ -1170,7 +1272,7 @@ export default function Dashboard() {
             )}
 
             {/* Trend Analysis */}
-            {trendData.length > 0 && (
+            {filteredTrendData.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1180,12 +1282,14 @@ export default function Dashboard() {
                 <Card className="glass hover-glow border-white/20">
                   <CardHeader>
                     <CardTitle className="text-white">Worsening Districts</CardTitle>
-                    <CardDescription className="text-muted-foreground">Districts with increasing stress trends</CardDescription>
+                    <CardDescription className="text-muted-foreground">
+                      Districts with increasing stress trends ({filteredTrendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length} shown)
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                      {trendData
-                        .filter((t: any) => t.trend_category?.includes('Worsening'))
+                      {filteredTrendData
+                        .filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening')
                         .sort((a, b) => Number(b.stress_change_pct || 0) - Number(a.stress_change_pct || 0))
                         .slice(0, 15)
                         .map((t, idx) => (
@@ -1203,12 +1307,14 @@ export default function Dashboard() {
                 <Card className="glass hover-glow border-white/20">
                   <CardHeader>
                     <CardTitle className="text-white">Improving Districts</CardTitle>
-                    <CardDescription className="text-muted-foreground">Districts with decreasing stress trends</CardDescription>
+                    <CardDescription className="text-muted-foreground">
+                      Districts with decreasing stress trends ({filteredTrendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length} shown)
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                      {trendData
-                        .filter((t: any) => t.trend_category?.includes('Improving'))
+                      {filteredTrendData
+                        .filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving')
                         .sort((a, b) => Number(a.stress_change_pct || 0) - Number(b.stress_change_pct || 0))
                         .slice(0, 15)
                         .map((t, idx) => (
@@ -1460,7 +1566,7 @@ export default function Dashboard() {
             )}
 
             {/* Persistence Analysis */}
-            {persistenceData.length > 0 && (
+            {filteredPersistenceData.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1469,12 +1575,14 @@ export default function Dashboard() {
                 <Card className="glass hover-glow border-white/20">
                   <CardHeader>
                     <CardTitle className="text-white">Stress Persistence Analysis</CardTitle>
-                    <CardDescription className="text-muted-foreground">Districts with persistent vs temporary stress</CardDescription>
+                    <CardDescription className="text-muted-foreground">
+                      Districts with persistent vs temporary stress ({filteredPersistenceData.length} shown)
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div style={{ width: '100%', height: '300px' }}>
                       <ResponsiveContainer>
-                        <BarChart data={persistenceData
+                        <BarChart data={filteredPersistenceData
                           .sort((a, b) => Number(b.stress_persistence || 0) - Number(a.stress_persistence || 0))
                           .slice(0, 15)
                           .map(d => ({
