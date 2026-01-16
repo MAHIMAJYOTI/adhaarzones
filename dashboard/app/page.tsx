@@ -87,6 +87,15 @@ export default function Dashboard() {
   const [policyRecommendations, setPolicyRecommendations] = useState<any[]>([])
   const [selectedState, setSelectedState] = useState<string>('all')
   const [selectedStressLevel, setSelectedStressLevel] = useState<string>('all')
+  
+  // Handle state selection change - prevent invalid states
+  const handleStateChange = (value: string) => {
+    if (value === '100000') {
+      setSelectedState('all')
+      return
+    }
+    setSelectedState(value)
+  }
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -233,6 +242,10 @@ export default function Dashboard() {
 
   const filteredDistricts = districtData.filter(d => {
     const state = String(d.state || '')
+    // Filter out invalid states
+    if (!state || state === '100000' || state.trim().length === 0) return false
+    // If invalid state is selected, return empty
+    if (selectedState === '100000') return false
     const stateMatch = selectedState === 'all' || state === selectedState
     const stressMatch = selectedStressLevel === 'all' ||
       (selectedStressLevel === 'high' && d.stress_category === 'High Stress') ||
@@ -363,9 +376,15 @@ export default function Dashboard() {
 
   // Calculate state comparison from filtered districts
   const stateComparison = (() => {
+    // Filter out invalid state selection
+    if (selectedState === '100000') return []
+    
     if (selectedState !== 'all') {
       // If a specific state is selected, show only that state
-      const stateDistricts = filteredDistricts.filter(d => String(d.state || '') === selectedState)
+      const stateDistricts = filteredDistricts.filter(d => {
+        const state = String(d.state || '')
+        return state === selectedState && state !== '100000'
+      })
       if (stateDistricts.length === 0) return []
       const avgStress = stateDistricts.reduce((sum, d) => {
         return sum + (Number(d.district_stress_ratio || d.service_stress_ratio || 0) || 0)
@@ -399,7 +418,7 @@ export default function Dashboard() {
       .slice(0, 15)
   })()
 
-  const states = Array.from(new Set(districtData.map(d => String(d.state || '')).filter(Boolean))).sort()
+  const states = Array.from(new Set(districtData.map(d => String(d.state || '')).filter(Boolean).filter(s => s !== '100000'))).sort()
 
   // Get actual insights from anomalies
   const keyInsights = anomalies.length > 0 ? anomalies.map(a => ({
@@ -528,13 +547,13 @@ export default function Dashboard() {
             <CardContent>
               <div className="flex gap-4 flex-wrap">
                 <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                  <Select value={selectedState} onValueChange={setSelectedState}>
+                  <Select value={selectedState} onValueChange={handleStateChange}>
                     <SelectTrigger className="w-[200px] bg-secondary/50 border-white/20 text-white">
                       <SelectValue placeholder="Select State" />
                     </SelectTrigger>
                     <SelectContent className="bg-card border-white/20">
                       <SelectItem value="all">All States</SelectItem>
-                      {states.map(state => (
+                      {states.filter(s => s && s !== '100000' && s.trim().length > 0).map(state => (
                         <SelectItem key={state} value={state}>{state}</SelectItem>
                       ))}
                     </SelectContent>
