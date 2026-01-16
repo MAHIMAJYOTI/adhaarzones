@@ -307,19 +307,39 @@ export default function Dashboard() {
     return true
   })
 
+  // Calculate stats from ACTUAL CSV data (not random/generated)
+  // Use executive summary when available, otherwise calculate from filtered districts
   const stats = {
-    totalDistricts: filteredDistricts.length,
-    highStress: filteredDistricts.filter(d => d.stress_category === 'High Stress').length,
-    moderateStress: filteredDistricts.filter(d => d.stress_category === 'Moderate Stress').length,
-    lowStress: filteredDistricts.filter(d => d.stress_category === 'Low Stress').length,
-    avgStress: calculateAvgStress(),
+    // Use executive summary total if available and no filters applied, otherwise use filtered count
+    totalDistricts: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.total_districts_analyzed) 
+      ? parseInt(executiveSummary.total_districts_analyzed.toString()) 
+      : filteredDistricts.length,
+    // Use executive summary counts when no filters, otherwise calculate from filtered data
+    highStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.high_stress_districts)
+      ? parseInt(executiveSummary.high_stress_districts.toString())
+      : filteredDistricts.filter(d => d.stress_category === 'High Stress').length,
+    moderateStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.moderate_stress_districts)
+      ? parseInt(executiveSummary.moderate_stress_districts.toString())
+      : filteredDistricts.filter(d => d.stress_category === 'Moderate Stress').length,
+    lowStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.low_stress_districts)
+      ? parseInt(executiveSummary.low_stress_districts.toString())
+      : filteredDistricts.filter(d => d.stress_category === 'Low Stress').length,
+    avgStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.avg_stress_ratio)
+      ? parseFloat(executiveSummary.avg_stress_ratio.toString())
+      : calculateAvgStress(),
+    // At risk: from risk assessment CSV or calculated from districts
     atRisk: filteredRiskData.filter((r: any) => r.risk_level === 'High Risk' || r.predictive_category === 'Rapidly Worsening').length ||
       filteredDistricts.filter(d => {
         const stress = Number(d.district_stress_ratio || d.service_stress_ratio || 0)
         return d.stress_category === 'High Stress' || stress > 100
       }).length,
-    worsening: filteredTrendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length,
-    improving: filteredTrendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length,
+    // Worsening/Improving: from trend CSV data
+    worsening: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.worsening_districts)
+      ? parseInt(executiveSummary.worsening_districts.toString())
+      : filteredTrendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length,
+    improving: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.improving_districts)
+      ? parseInt(executiveSummary.improving_districts.toString())
+      : filteredTrendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length,
     persistent: filteredPersistenceData.filter((p: any) => p.persistence_category === 'Persistent Stress').length
   }
 
