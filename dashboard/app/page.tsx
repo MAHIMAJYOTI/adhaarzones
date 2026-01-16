@@ -85,6 +85,8 @@ export default function Dashboard() {
   const [updateBreakdown, setUpdateBreakdown] = useState<any[]>([])
   const [geographicClustering, setGeographicClustering] = useState<any[]>([])
   const [policyRecommendations, setPolicyRecommendations] = useState<any[]>([])
+  const [mlPredictions, setMlPredictions] = useState<any[]>([])
+  const [mlFeatureImportance, setMlFeatureImportance] = useState<any[]>([])
   const [selectedState, setSelectedState] = useState<string>('all')
   const [selectedStressLevel, setSelectedStressLevel] = useState<string>('all')
   
@@ -175,6 +177,8 @@ export default function Dashboard() {
         { key: 'updateBreakdown', file: 'update_type_breakdown.csv', setter: setUpdateBreakdown },
         { key: 'clustering', file: 'geographic_clustering.csv', setter: setGeographicClustering },
         { key: 'policy', file: 'policy_action_recommendations.csv', setter: setPolicyRecommendations },
+        { key: 'mlPredictions', file: 'ml_predictions.csv', setter: setMlPredictions },
+        { key: 'mlFeatureImportance', file: 'ml_feature_importance.csv', setter: setMlFeatureImportance },
       ]
 
       for (const { file, setter } of dataFiles) {
@@ -346,26 +350,56 @@ export default function Dashboard() {
   // Calculate stats from ACTUAL CSV data (not random/generated)
   // IMPORTANT: Total districts must always be 1095 (all districts from CSV, including state "100000")
   // Stress categories are based on Z-score classification from the analysis
+  
+  // For stress category counts: Use ALL districts (including state "100000") when no filters
+  // This ensures: lowStress + moderateStress + highStress === totalDistricts (1095)
+  const districtsForStressCount = selectedState === 'all' && selectedStressLevel === 'all'
+    ? allDistrictsForCount  // Include ALL districts for accurate stress category counts
+    : filteredDistricts     // Use filtered when filters are applied
+
   const totalDistrictsCount = selectedState === 'all' && selectedStressLevel === 'all' 
     ? allDistrictsForCount.length  // Use all districts for total count when no filters
     : filteredDistricts.length      // Use filtered count when filters are applied
 
-  // Calculate stress categories from actual district data (Z-score based classification)
-  const highStressCount = filteredDistricts.filter(d => d.stress_category === 'High Stress').length
-  const moderateStressCount = filteredDistricts.filter(d => d.stress_category === 'Moderate Stress').length
-  const lowStressCount = filteredDistricts.filter(d => d.stress_category === 'Low Stress').length
+  // Calculate stress categories from ALL districts (including state "100000") when no filters
+  // Default to "Low Stress" if stress_category is missing/null/empty (as per report logic)
+  const highStressCount = districtsForStressCount.filter(d => {
+    const category = String(d.stress_category || '').trim()
+    return category === 'High Stress'
+  }).length
+  
+  const moderateStressCount = districtsForStressCount.filter(d => {
+    const category = String(d.stress_category || '').trim()
+    return category === 'Moderate Stress'
+  }).length
+  
+  const lowStressCount = districtsForStressCount.filter(d => {
+    const category = String(d.stress_category || '').trim()
+    // Include "Low Stress" OR missing/null/empty (default to Low Stress per report logic)
+    return category === 'Low Stress' || category === '' || !d.stress_category
+  }).length
 
   // Validation: Ensure total matches sum of stress categories (when no filters)
   // This must evaluate to: 1095 === 1095 + 0 + 0
   if (selectedState === 'all' && selectedStressLevel === 'all') {
     const sum = highStressCount + moderateStressCount + lowStressCount
     const isValid = sum === totalDistrictsCount
+    
+    // Development mode assertion
+    if (process.env.NODE_ENV === 'development') {
+      console.assert(
+        isValid,
+        `Stress category mismatch detected: Total (${totalDistrictsCount}) !== Sum (${sum})`
+      )
+    }
+    
     if (isValid) {
       console.log(`✅ Data consistency check PASSED: Total (${totalDistrictsCount}) === Sum of categories (${sum})`)
       console.log(`   High Stress: ${highStressCount}, Moderate: ${moderateStressCount}, Low: ${lowStressCount}`)
     } else {
       console.error(`❌ Data consistency check FAILED: Total (${totalDistrictsCount}) !== Sum of categories (${sum})`)
       console.error(`   High Stress: ${highStressCount}, Moderate: ${moderateStressCount}, Low: ${lowStressCount}`)
+      console.error(`   Missing districts: ${totalDistrictsCount - sum}`)
     }
   }
 
@@ -376,14 +410,24 @@ export default function Dashboard() {
     highStress: highStressCount,
     moderateStress: moderateStressCount,
     lowStress: lowStressCount,
-    avgStress: filteredDistricts.length > 0 ? calculateAvgStress() : (executiveSummary.avg_stress_ratio ? parseFloat(executiveSummary.avg_stress_ratio.toString()) : 0),
+    // Average Stress Ratio: Use precomputed value from executive_summary.csv (27.07)
+    // Do NOT recompute on frontend to avoid rounding/aggregation drift
+    // When no filters: use executive summary value (matches report: 27.07)
+    // When filters applied: calculate from filtered districts
+    avgStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.avg_stress_ratio)
+      ? parseFloat(executiveSummary.avg_stress_ratio.toString())  // Use precomputed: 27.074165182354424 → 27.07
+      : (filteredDistricts.length > 0 ? calculateAvgStress() : 0),
     // TREND-BASED INDICATORS (NOT stress categories):
     // "At Risk" = Potential Risk based on trend analysis (predictive indicator)
     atRisk: filteredRiskData.filter((r: any) => r.risk_level === 'High Risk' || r.predictive_category === 'Rapidly Worsening').length,
     // "Worsening" = Negative trend detected (temporal trend indicator, NOT current stress level)
     worsening: filteredTrendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length,
     improving: filteredTrendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length,
-    persistent: filteredPersistenceData.filter((p: any) => p.persistence_category === 'Persistent Stress').length
+    persistent: filteredPersistenceData.filter((p: any) => p.persistence_category === 'Persistent Stress').length,
+    // ML MODEL PREDICTIONS (from Random Forest Classifier)
+    mlHighStress: mlPredictions.filter((m: any) => m.ml_predicted_category === 'High Stress').length,
+    mlModerateStress: mlPredictions.filter((m: any) => m.ml_predicted_category === 'Moderate Stress').length,
+    mlLowStress: mlPredictions.filter((m: any) => m.ml_predicted_category === 'Low Stress').length
   }
 
   const topDistricts = [...filteredDistricts]
@@ -520,22 +564,25 @@ export default function Dashboard() {
             gradient="gradient-primary"
           />
           <StatCard
-            title="High Stress"
+            title="High Stress (Z-Score)"
             value={formatNumber(stats.highStress)}
             icon={<AlertTriangle className="h-5 w-5" />}
             gradient="gradient-secondary"
+            tooltip="Stress category based on Z-score statistical classification"
           />
           <StatCard
-            title="Moderate"
+            title="Moderate (Z-Score)"
             value={formatNumber(stats.moderateStress)}
             icon={<Activity className="h-5 w-5" />}
             gradient="from-yellow-500 to-orange-500"
+            tooltip="Stress category based on Z-score statistical classification"
           />
           <StatCard
-            title="Low Stress"
+            title="Low Stress (Z-Score)"
             value={formatNumber(stats.lowStress)}
             icon={<Target className="h-5 w-5" />}
             gradient="gradient-success"
+            tooltip="Stress category based on Z-score statistical classification"
           />
           <StatCard
             title="Avg Ratio"
@@ -1619,6 +1666,158 @@ export default function Dashboard() {
                         </p>
                         <p className="text-xs text-white/60 mt-1">Districts</p>
                       </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            )}
+
+            {/* ML Model Predictions */}
+            {mlPredictions.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.6 }}
+                className="space-y-4"
+              >
+                <Card className="glass hover-glow border-white/20">
+                  <CardHeader>
+                    <CardTitle className="text-white flex items-center gap-2">
+                      <Zap className="h-5 w-5 text-purple-400" />
+                      Random Forest ML Model Predictions
+                    </CardTitle>
+                    <CardDescription className="text-muted-foreground">
+                      Stress category predictions generated by Random Forest Classifier (ML Model)
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="mb-4 p-3 rounded-lg bg-purple-500/10 border border-purple-500/20">
+                      <p className="text-sm text-white/80">
+                        <strong className="text-purple-300">Model Information:</strong> This data is generated from our trained Random Forest Classifier 
+                        using features: total_enrolments, total_demographic_updates, total_biometric_updates, and service_stress_ratio.
+                      </p>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-3">
+                      <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
+                        <h4 className="font-semibold text-white mb-2">High Stress (ML)</h4>
+                        <p className="text-3xl font-bold text-red-300">
+                          {stats.mlHighStress}
+                        </p>
+                        <p className="text-xs text-white/60 mt-1">ML Predicted</p>
+                      </div>
+                      <div className="p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
+                        <h4 className="font-semibold text-white mb-2">Moderate Stress (ML)</h4>
+                        <p className="text-3xl font-bold text-yellow-300">
+                          {stats.mlModerateStress}
+                        </p>
+                        <p className="text-xs text-white/60 mt-1">ML Predicted</p>
+                      </div>
+                      <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/20">
+                        <h4 className="font-semibold text-white mb-2">Low Stress (ML)</h4>
+                        <p className="text-3xl font-bold text-green-300">
+                          {stats.mlLowStress}
+                        </p>
+                        <p className="text-xs text-white/60 mt-1">ML Predicted</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Feature Importance */}
+                {mlFeatureImportance.length > 0 && (
+                  <Card className="glass hover-glow border-white/20">
+                    <CardHeader>
+                      <CardTitle className="text-white">ML Model Feature Importance</CardTitle>
+                      <CardDescription className="text-muted-foreground">
+                        Random Forest model feature importance - shows which factors most influence stress predictions
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        {mlFeatureImportance.map((feature: any, idx: number) => (
+                          <div key={idx} className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/10">
+                            <span className="text-sm text-white/80 capitalize">
+                              {feature.feature.replace('feature_', '').replace(/_/g, ' ')}
+                            </span>
+                            <div className="flex items-center gap-3">
+                              <div className="w-32 bg-white/10 rounded-full h-2">
+                                <div 
+                                  className="bg-gradient-to-r from-purple-500 to-pink-500 h-2 rounded-full"
+                                  style={{ width: `${Number(feature.importance) * 100}%` }}
+                                />
+                              </div>
+                              <span className="text-sm font-semibold text-purple-300 w-12 text-right">
+                                {(Number(feature.importance) * 100).toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-4 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                        <p className="text-xs text-white/70">
+                          <strong>Note:</strong> Feature importance values show the relative contribution of each feature 
+                          to the Random Forest model's predictions. Higher values indicate stronger predictive power.
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* ML Predictions Table */}
+                <Card className="glass hover-glow border-white/20">
+                  <CardHeader>
+                    <CardTitle className="text-white">ML Predictions vs Z-Score Classification</CardTitle>
+                    <CardDescription className="text-muted-foreground">
+                      Compare ML model predictions with Z-score based classification
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="sticky top-0 bg-secondary/90 backdrop-blur-sm z-10">
+                          <tr className="border-b border-white/10">
+                            <th className="text-left p-2 text-white/80">District</th>
+                            <th className="text-left p-2 text-white/80">State</th>
+                            <th className="text-center p-2 text-white/80">Z-Score Category</th>
+                            <th className="text-center p-2 text-white/80">ML Predicted</th>
+                            <th className="text-center p-2 text-white/80">ML Confidence</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {mlPredictions.slice(0, 20).map((pred: any, idx: number) => (
+                            <tr key={idx} className="border-b border-white/5 hover:bg-white/5">
+                              <td className="p-2 text-white/90">{pred.district}</td>
+                              <td className="p-2 text-white/70">{pred.state}</td>
+                              <td className="p-2 text-center">
+                                <span className={`px-2 py-1 rounded text-xs ${
+                                  pred.z_score_category === 'High Stress' ? 'bg-red-500/20 text-red-300' :
+                                  pred.z_score_category === 'Moderate Stress' ? 'bg-yellow-500/20 text-yellow-300' :
+                                  'bg-green-500/20 text-green-300'
+                                }`}>
+                                  {pred.z_score_category}
+                                </span>
+                              </td>
+                              <td className="p-2 text-center">
+                                <span className={`px-2 py-1 rounded text-xs ${
+                                  pred.ml_predicted_category === 'High Stress' ? 'bg-red-500/20 text-red-300' :
+                                  pred.ml_predicted_category === 'Moderate Stress' ? 'bg-yellow-500/20 text-yellow-300' :
+                                  'bg-green-500/20 text-green-300'
+                                }`}>
+                                  {pred.ml_predicted_category}
+                                </span>
+                              </td>
+                              <td className="p-2 text-center text-white/70">
+                                {(Number(pred.ml_prediction_confidence) * 100).toFixed(1)}%
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {mlPredictions.length > 20 && (
+                        <p className="text-xs text-white/60 mt-2 text-center">
+                          Showing 20 of {mlPredictions.length} predictions
+                        </p>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
