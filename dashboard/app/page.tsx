@@ -118,7 +118,7 @@ export default function Dashboard() {
         return
       }
       const districtText = await districtResponse.text()
-      const districts = parseCSV(districtText)
+      const districts = parseCSV(districtText, true) // Normalize state names
       console.log('Loaded districts:', districts.length, districts.slice(0, 3))
       setDistrictData(districts)
 
@@ -126,20 +126,23 @@ export default function Dashboard() {
       try {
         const stateResponse = await fetch('/data/state_level_insights.csv')
         if (stateResponse.ok) {
-          const stateText = await stateResponse.text()
-          const states = parseCSV(stateText)
-          console.log('Loaded states:', states.length, states.slice(0, 3))
-          setStateData(states)
+        const stateText = await stateResponse.text()
+        const states = parseCSV(stateText, true) // Normalize state names
+          .map((s: any) => ({ ...s, state: normalizeStateName(s.state || '') }))
+        console.log('Loaded states:', states.length, states.slice(0, 3))
+        setStateData(states)
         } else {
           throw new Error('State data not found')
         }
       } catch (e) {
         console.warn('State data load failed, generating from districts:', e)
-        // Generate from districts
+        // Generate from districts with normalized state names
         const stateMap = new Map()
         districts.forEach((d: DistrictData) => {
-          const state = String(d.state || '')
-          if (!state || state === '100000') return
+          const rawState = String(d.state || '')
+          if (!rawState || rawState === '100000') return
+          // Normalize state name before aggregation
+          const state = normalizeStateName(rawState)
           if (!stateMap.has(state)) {
             stateMap.set(state, { state: state, districts: [], totalStress: 0, count: 0 })
           }
@@ -156,6 +159,20 @@ export default function Dashboard() {
           high_stress_count: s.districts.filter((d: DistrictData) => d.stress_category === 'High Stress').length
         }))
         console.log('Generated states from districts:', states.length)
+        
+        // Development-only validation: Check for duplicate states
+        if (process.env.NODE_ENV === 'development') {
+          const uniqueStates = new Set(states.map(s => s.state))
+          console.assert(
+            uniqueStates.size === states.length,
+            `Duplicate states detected after normalization. Unique: ${uniqueStates.size}, Total: ${states.length}`
+          )
+          if (uniqueStates.size !== states.length) {
+            const duplicates = states.filter((s, idx, arr) => arr.findIndex(x => x.state === s.state) !== idx)
+            console.error('Duplicate states found:', duplicates.map(d => d.state))
+          }
+        }
+        
         setStateData(states)
       }
 
@@ -166,8 +183,8 @@ export default function Dashboard() {
         { key: 'anomalies', file: 'anomalies_and_patterns.csv', setter: setAnomalies },
         { key: 'dayOfWeek', file: 'day_of_week_patterns.csv', setter: setDayOfWeekData },
         { key: 'monthly', file: 'monthly_patterns.csv', setter: setMonthlyData },
-        { key: 'best', file: 'best_performing_districts.csv', setter: setBestDistricts },
-        { key: 'worst', file: 'worst_performing_districts.csv', setter: setWorstDistricts },
+        { key: 'best', file: 'best_performing_districts.csv', setter: (data: any) => setBestDistricts(data.map((d: any) => ({ ...d, state: normalizeStateName(d.state || '') }))) },
+        { key: 'worst', file: 'worst_performing_districts.csv', setter: (data: any) => setWorstDistricts(data.map((d: any) => ({ ...d, state: normalizeStateName(d.state || '') }))) },
         { key: 'risk', file: 'district_risk_assessment.csv', setter: setRiskData },
         { key: 'persistence', file: 'stress_persistence.csv', setter: setPersistenceData },
         { key: 'trend', file: 'stress_trend_change.csv', setter: setTrendData },
@@ -210,11 +227,33 @@ export default function Dashboard() {
   }
 
   /**
+   * Normalize state names to ensure consistent aggregation
+   * Matches preprocessing methodology from PDF report (Section 3.2 - State name standardization)
+   */
+  const normalizeStateName = (state: string): string => {
+    if (!state || typeof state !== 'string') return state || ''
+    const s = state.trim().toUpperCase()
+    const mapping: Record<string, string> = {
+      "DAMAN AND DIU": "DAMAN & DIU",
+      "DAMAN & DIU": "DAMAN & DIU",
+      "DADRA AND NAGAR HAVE": "DADRA AND NAGAR HAVELI",
+      "DADRA AND NAGAR HAVELI": "DADRA AND NAGAR HAVELI",
+      "DADRA & NAGAR HAVELI": "DADRA AND NAGAR HAVELI",
+      "ANDAMAN AND NICOBAR": "ANDAMAN & NICOBAR ISLANDS",
+      "ANDAMAN & NICOBAR": "ANDAMAN & NICOBAR ISLANDS",
+      "ANDAMAN & NICOBAR ISLANDS": "ANDAMAN & NICOBAR ISLANDS"
+    }
+    return mapping[s] ?? s
+  }
+
+  /**
    * Parse CSV data from our ORIGINAL analysis outputs
    * All data comes from outputs/tables/*.csv files generated by our Python pipeline
    * NO hardcoded, random, or generated data - ONLY original insights and outputs
+   * 
+   * IMPORTANT: State names are normalized immediately after parsing to ensure consistent aggregation
    */
-  const parseCSV = (text: string): any[] => {
+  const parseCSV = (text: string, normalizeStates: boolean = false): any[] => {
     if (!text || text.trim().length === 0) return []
     const lines = text.trim().split('\n').filter(line => line.trim().length > 0)
     if (lines.length < 2) return []
@@ -254,6 +293,12 @@ export default function Dashboard() {
           obj[header] = value
         }
       })
+      
+      // Normalize state names if requested (for district data and state-level aggregations)
+      if (normalizeStates && obj.state) {
+        obj.state = normalizeStateName(obj.state)
+      }
+      
       return obj
     }).filter(row => Object.keys(row).length > 0) // Filter out empty rows
   }
@@ -268,12 +313,16 @@ export default function Dashboard() {
   })
 
   const filteredDistricts = districtData.filter(d => {
-    const state = String(d.state || '')
+    const rawState = String(d.state || '')
+    // Normalize state name for consistent filtering
+    const state = normalizeStateName(rawState)
     // Filter out invalid states for display/filtering
     if (!state || state === '100000' || state.trim().length === 0) return false
     // If invalid state is selected, return empty
     if (selectedState === '100000') return false
-    const stateMatch = selectedState === 'all' || state === selectedState
+    // Compare with normalized selected state
+    const normalizedSelectedState = selectedState === 'all' ? 'all' : normalizeStateName(selectedState)
+    const stateMatch = normalizedSelectedState === 'all' || state === normalizedSelectedState
     const stressMatch = selectedStressLevel === 'all' ||
       (selectedStressLevel === 'high' && d.stress_category === 'High Stress') ||
       (selectedStressLevel === 'moderate' && d.stress_category === 'Moderate Stress') ||
@@ -302,11 +351,17 @@ export default function Dashboard() {
     return sum / filteredDistricts.length
   }
 
-  // Filter risk data based on selected filters
+  // Filter risk data based on selected filters (with normalized state names)
   const filteredRiskData = riskData.filter((r: any) => {
-    if (selectedState !== 'all' && String(r.state || '') !== selectedState) return false
+    const rState = normalizeStateName(String(r.state || ''))
+    if (selectedState !== 'all') {
+      const normalizedSelectedState = normalizeStateName(selectedState)
+      if (rState !== normalizedSelectedState) return false
+    }
     if (selectedStressLevel !== 'all') {
-      const district = districtData.find(d => d.district === r.district && d.state === r.state)
+      const district = districtData.find(d => 
+        d.district === r.district && normalizeStateName(String(d.state || '')) === rState
+      )
       if (!district) return false
       const match = 
         (selectedStressLevel === 'high' && district.stress_category === 'High Stress') ||
@@ -317,11 +372,17 @@ export default function Dashboard() {
     return true
   })
 
-  // Filter trend data based on selected filters
+  // Filter trend data based on selected filters (with normalized state names)
   const filteredTrendData = trendData.filter((t: any) => {
-    if (selectedState !== 'all' && String(t.state || '') !== selectedState) return false
+    const tState = normalizeStateName(String(t.state || ''))
+    if (selectedState !== 'all') {
+      const normalizedSelectedState = normalizeStateName(selectedState)
+      if (tState !== normalizedSelectedState) return false
+    }
     if (selectedStressLevel !== 'all') {
-      const district = districtData.find(d => d.district === t.district && d.state === t.state)
+      const district = districtData.find(d => 
+        d.district === t.district && normalizeStateName(String(d.state || '')) === tState
+      )
       if (!district) return false
       const match = 
         (selectedStressLevel === 'high' && district.stress_category === 'High Stress') ||
@@ -332,11 +393,17 @@ export default function Dashboard() {
     return true
   })
 
-  // Filter persistence data based on selected filters
+  // Filter persistence data based on selected filters (with normalized state names)
   const filteredPersistenceData = persistenceData.filter((p: any) => {
-    if (selectedState !== 'all' && String(p.state || '') !== selectedState) return false
+    const pState = normalizeStateName(String(p.state || ''))
+    if (selectedState !== 'all') {
+      const normalizedSelectedState = normalizeStateName(selectedState)
+      if (pState !== normalizedSelectedState) return false
+    }
     if (selectedStressLevel !== 'all') {
-      const district = districtData.find(d => d.district === p.district && d.state === p.state)
+      const district = districtData.find(d => 
+        d.district === p.district && normalizeStateName(String(d.state || '')) === pState
+      )
       if (!district) return false
       const match = 
         (selectedStressLevel === 'high' && district.stress_category === 'High Stress') ||
@@ -454,26 +521,29 @@ export default function Dashboard() {
     if (selectedState === '100000') return []
     
     if (selectedState !== 'all') {
-      // If a specific state is selected, show only that state
+      // If a specific state is selected, show only that state (with normalized comparison)
+      const normalizedSelectedState = normalizeStateName(selectedState)
       const stateDistricts = filteredDistricts.filter(d => {
-        const state = String(d.state || '')
-        return state === selectedState && state !== '100000'
+        const state = normalizeStateName(String(d.state || ''))
+        return state === normalizedSelectedState && state !== '100000'
       })
       if (stateDistricts.length === 0) return []
       const avgStress = stateDistricts.reduce((sum, d) => {
         return sum + (Number(d.district_stress_ratio || d.service_stress_ratio || 0) || 0)
       }, 0) / stateDistricts.length
       return [{
-        state: selectedState.substring(0, 20),
+        state: normalizedSelectedState.substring(0, 20),
         stress: avgStress
       }]
     }
     
-    // Otherwise, aggregate by state from filtered districts
+    // Otherwise, aggregate by state from filtered districts with normalized state names
     const stateMap = new Map<string, { count: number; totalStress: number }>()
     filteredDistricts.forEach(d => {
-      const state = String(d.state || '')
-      if (!state || state === '100000') return
+      const rawState = String(d.state || '')
+      if (!rawState || rawState === '100000') return
+      // Normalize state name before aggregation to prevent duplicates
+      const state = normalizeStateName(rawState)
       if (!stateMap.has(state)) {
         stateMap.set(state, { count: 0, totalStress: 0 })
       }
@@ -482,7 +552,7 @@ export default function Dashboard() {
       stateInfo.totalStress += Number(d.district_stress_ratio || d.service_stress_ratio || 0) || 0
     })
     
-    return Array.from(stateMap.entries())
+    const stateComparisonData = Array.from(stateMap.entries())
       .map(([state, info]) => ({
         state: state.substring(0, 20),
         stress: info.totalStress / info.count
@@ -490,9 +560,26 @@ export default function Dashboard() {
       .filter(s => s.stress > 0)
       .sort((a, b) => b.stress - a.stress)
       .slice(0, 15)
+    
+    // Development-only validation: Check for duplicate states in comparison
+    if (process.env.NODE_ENV === 'development') {
+      const uniqueStates = new Set(stateComparisonData.map(s => s.state))
+      console.assert(
+        uniqueStates.size === stateComparisonData.length,
+        `Duplicate states in state comparison. Unique: ${uniqueStates.size}, Total: ${stateComparisonData.length}`
+      )
+    }
+    
+    return stateComparisonData
   })()
 
-  const states = Array.from(new Set(districtData.map(d => String(d.state || '')).filter(Boolean).filter(s => s !== '100000'))).sort()
+  // Get unique states for filter dropdown (normalized)
+  const states = Array.from(new Set(
+    districtData
+      .map(d => normalizeStateName(String(d.state || '')))
+      .filter(Boolean)
+      .filter(s => s !== '100000')
+  )).sort()
 
   // Get actual insights from anomalies
   const keyInsights = anomalies.length > 0 ? anomalies.map(a => ({
@@ -895,18 +982,22 @@ export default function Dashboard() {
               </Card>
             </motion.div>
 
-            {/* Best vs Worst */}
+            {/* Districts with Relative Stress Ratios */}
             {(() => {
-              // Filter best/worst districts based on selected filters
+              // Filter districts based on selected filters (using normalized state names)
               const filteredBest = bestDistricts.filter(d => {
-                const state = String(d.state || '')
-                const stateMatch = selectedState === 'all' || state === selectedState
-                return stateMatch
+                const rawState = String(d.state || '')
+                const state = normalizeStateName(rawState)
+                if (selectedState === 'all') return true
+                const normalizedSelectedState = normalizeStateName(selectedState)
+                return state === normalizedSelectedState
               })
               const filteredWorst = worstDistricts.filter(d => {
-                const state = String(d.state || '')
-                const stateMatch = selectedState === 'all' || state === selectedState
-                return stateMatch
+                const rawState = String(d.state || '')
+                const state = normalizeStateName(rawState)
+                if (selectedState === 'all') return true
+                const normalizedSelectedState = normalizeStateName(selectedState)
+                return state === normalizedSelectedState
               })
               
               return (filteredBest.length > 0 || filteredWorst.length > 0) && (
@@ -921,10 +1012,13 @@ export default function Dashboard() {
                       <CardHeader>
                         <CardTitle className="text-white flex items-center gap-2">
                           <Award className="h-5 w-5 text-green-400" />
-                          Best Performing Districts
+                          Districts with Lowest Relative Stress Ratios
                         </CardTitle>
                         <CardDescription className="text-muted-foreground">
-                          Districts with low stress and high enrolment ({filteredBest.length} shown)
+                          Districts with relatively lower service stress ratios and higher enrolment volumes ({filteredBest.length} shown)
+                          <span className="block mt-1 text-xs text-muted-foreground/80">
+                            These are relative comparisons. No district is classified as High or Moderate Stress under Z-score analysis.
+                          </span>
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
@@ -950,10 +1044,13 @@ export default function Dashboard() {
                       <CardHeader>
                         <CardTitle className="text-white flex items-center gap-2">
                           <AlertCircle className="h-5 w-5 text-red-400" />
-                          Worst Performing Districts
+                          Districts with Highest Relative Stress Ratios
                         </CardTitle>
                         <CardDescription className="text-muted-foreground">
-                          Districts with highest stress ratios ({filteredWorst.length} shown)
+                          Districts with relatively higher service stress ratios (all remain Low Stress by Z-score classification) ({filteredWorst.length} shown)
+                          <span className="block mt-1 text-xs text-muted-foreground/80">
+                            These are relative comparisons. No district is classified as High or Moderate Stress under Z-score analysis.
+                          </span>
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
