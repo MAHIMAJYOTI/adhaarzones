@@ -270,31 +270,96 @@ def plot_update_type_breakdown(update_breakdown, output_dir):
 
 def plot_geographic_clustering(clustering, output_dir):
     """Visualize geographic clustering of stress zones."""
+    if not clustering or 'state_clustering' not in clustering:
+        print("Warning: No clustering data available")
+        return
+    
+    state_df = clustering['state_clustering'].copy()
+    
+    if state_df.empty or len(state_df) == 0:
+        print("Warning: State clustering DataFrame is empty")
+        return
+    
+    # Clean and prepare data
+    state_df['avg_stress'] = pd.to_numeric(state_df['avg_stress'], errors='coerce').fillna(0)
+    state_df['high_stress_count'] = pd.to_numeric(state_df['high_stress_count'], errors='coerce').fillna(0)
+    state_df['stress_std'] = pd.to_numeric(state_df['stress_std'], errors='coerce').fillna(0)
+    
+    # Filter out invalid states and states with very low activity
+    state_df = state_df[state_df['state'].notna()]
+    state_df = state_df[state_df['state'] != '100000']  # Remove invalid state code
+    state_df = state_df[state_df['avg_stress'] > 0]  # Only states with activity
+    
+    if len(state_df) == 0:
+        print("Warning: No valid state data after filtering")
+        return
+    
     fig, axes = plt.subplots(2, 1, figsize=(14, 12))
     
-    state_df = clustering['state_clustering']
-    
-    # 1. State Clustering Score
+    # 1. Top States by Average Stress Ratio
     ax1 = axes[0]
-    top_states = state_df.head(15)
-    ax1.barh(range(len(top_states)), top_states['clustering_score'], color='darkred', alpha=0.7)
-    ax1.set_yticks(range(len(top_states)))
-    ax1.set_yticklabels(top_states['state'], fontsize=9)
-    ax1.set_xlabel('Clustering Score', fontsize=11)
-    ax1.set_title('Geographic Clustering of Stress Zones by State\n(Higher score = more high-stress districts clustered)', fontsize=12, fontweight='bold')
-    ax1.invert_yaxis()
-    ax1.grid(axis='x', alpha=0.3)
+    top_states = state_df.nlargest(15, 'avg_stress')
     
-    # 2. High Stress Districts Count by State
+    if len(top_states) > 0:
+        bars1 = ax1.barh(range(len(top_states)), top_states['avg_stress'], color='darkred', alpha=0.7)
+        ax1.set_yticks(range(len(top_states)))
+        # Truncate long state names
+        state_labels = [s[:30] + '...' if len(s) > 30 else s for s in top_states['state']]
+        ax1.set_yticklabels(state_labels, fontsize=9)
+        ax1.set_xlabel('Average Stress Ratio', fontsize=11)
+        ax1.set_title('Geographic Clustering of Stress Zones by State\n(Top 15 states by average stress ratio)', fontsize=12, fontweight='bold')
+        ax1.invert_yaxis()
+        ax1.grid(axis='x', alpha=0.3)
+        
+        # Add value labels on bars
+        for i, (idx, row) in enumerate(top_states.iterrows()):
+            value = row['avg_stress']
+            if value > 0:
+                ax1.text(value * 0.02, i, f'{value:.1f}', va='center', ha='left', fontsize=8, fontweight='bold')
+    else:
+        ax1.text(0.5, 0.5, 'No data available', ha='center', va='center', transform=ax1.transAxes, fontsize=14)
+        ax1.set_title('Geographic Clustering of Stress Zones by State', fontsize=12, fontweight='bold')
+    
+    # 2. States by Stress Variability (Standard Deviation)
     ax2 = axes[1]
-    top_states = state_df.nlargest(15, 'high_stress_count')
-    ax2.barh(range(len(top_states)), top_states['high_stress_count'], color='coral', alpha=0.7)
-    ax2.set_yticks(range(len(top_states)))
-    ax2.set_yticklabels(top_states['state'], fontsize=9)
-    ax2.set_xlabel('Number of High-Stress Districts', fontsize=11)
-    ax2.set_title('High-Stress District Count by State', fontsize=12, fontweight='bold')
-    ax2.invert_yaxis()
-    ax2.grid(axis='x', alpha=0.3)
+    # Use stress_std as a measure of variability/clustering within state
+    top_states_std = state_df.nlargest(15, 'stress_std')
+    
+    if len(top_states_std) > 0 and top_states_std['stress_std'].sum() > 0:
+        bars2 = ax2.barh(range(len(top_states_std)), top_states_std['stress_std'], color='coral', alpha=0.7)
+        ax2.set_yticks(range(len(top_states_std)))
+        state_labels = [s[:30] + '...' if len(s) > 30 else s for s in top_states_std['state']]
+        ax2.set_yticklabels(state_labels, fontsize=9)
+        ax2.set_xlabel('Stress Ratio Standard Deviation', fontsize=11)
+        ax2.set_title('State-Level Stress Variability\n(Higher variability indicates mixed stress levels within state)', fontsize=12, fontweight='bold')
+        ax2.invert_yaxis()
+        ax2.grid(axis='x', alpha=0.3)
+        
+        # Add value labels
+        for i, (idx, row) in enumerate(top_states_std.iterrows()):
+            value = row['stress_std']
+            if value > 0:
+                ax2.text(value * 0.02, i, f'{value:.1f}', va='center', ha='left', fontsize=8, fontweight='bold')
+    else:
+        # Fallback to average stress if std is not available
+        top_states_alt = state_df.nlargest(15, 'avg_stress')
+        if len(top_states_alt) > 0:
+            bars2 = ax2.barh(range(len(top_states_alt)), top_states_alt['avg_stress'], color='coral', alpha=0.7)
+            ax2.set_yticks(range(len(top_states_alt)))
+            state_labels = [s[:30] + '...' if len(s) > 30 else s for s in top_states_alt['state']]
+            ax2.set_yticklabels(state_labels, fontsize=9)
+            ax2.set_xlabel('Average Stress Ratio', fontsize=11)
+            ax2.set_title('State-Level Stress Activity (Alternative View)', fontsize=12, fontweight='bold')
+            ax2.invert_yaxis()
+            ax2.grid(axis='x', alpha=0.3)
+            
+            for i, (idx, row) in enumerate(top_states_alt.iterrows()):
+                value = row['avg_stress']
+                if value > 0:
+                    ax2.text(value * 0.02, i, f'{value:.1f}', va='center', ha='left', fontsize=8, fontweight='bold')
+        else:
+            ax2.text(0.5, 0.5, 'No data available', ha='center', va='center', transform=ax2.transAxes, fontsize=14)
+            ax2.set_title('State-Level Stress Variability', fontsize=12, fontweight='bold')
     
     plt.tight_layout()
     output_path = os.path.join(output_dir, 'outputs', 'figures', 'geographic_clustering.png')
