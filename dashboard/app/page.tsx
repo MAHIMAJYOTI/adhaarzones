@@ -335,12 +335,10 @@ export default function Dashboard() {
   })
 
   // Calculate stats from ACTUAL CSV data (not random/generated)
-  // Use executive summary when available, otherwise calculate from filtered districts
+  // Always use actual district data count to ensure consistency (executive summary may have rounding/mismatch)
   const stats = {
-    // Use executive summary total if available and no filters applied, otherwise use filtered count
-    totalDistricts: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.total_districts_analyzed) 
-      ? parseInt(executiveSummary.total_districts_analyzed.toString()) 
-      : filteredDistricts.length,
+    // Always use actual filtered districts count for accuracy (executive summary had mismatch: 1002 vs 1095)
+    totalDistricts: filteredDistricts.length,
     // Use executive summary counts when no filters, otherwise calculate from filtered data
     highStress: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.high_stress_districts)
       ? parseInt(executiveSummary.high_stress_districts.toString())
@@ -360,13 +358,9 @@ export default function Dashboard() {
         const stress = Number(d.district_stress_ratio || d.service_stress_ratio || 0)
         return d.stress_category === 'High Stress' || stress > 100
       }).length,
-    // Worsening/Improving: from trend CSV data
-    worsening: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.worsening_districts)
-      ? parseInt(executiveSummary.worsening_districts.toString())
-      : filteredTrendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length,
-    improving: (selectedState === 'all' && selectedStressLevel === 'all' && executiveSummary.improving_districts)
-      ? parseInt(executiveSummary.improving_districts.toString())
-      : filteredTrendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length,
+    // Worsening/Improving: from trend CSV data (always use actual filtered data)
+    worsening: filteredTrendData.filter((t: any) => t.trend_category?.includes('Worsening') || t.predictive_category === 'Worsening').length,
+    improving: filteredTrendData.filter((t: any) => t.trend_category?.includes('Improving') || t.predictive_category === 'Improving').length,
     persistent: filteredPersistenceData.filter((p: any) => p.persistence_category === 'Persistent Stress').length
   }
 
